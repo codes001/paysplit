@@ -12,6 +12,7 @@
   --color-brand-850: #0f324a;
   --color-brand-800: #144362;
   --color-brand-700: #1f6493;
+  --color-brand-650: #2378b0; /* primary fill: same hue as 500, 4.8:1 with white text */
   --color-brand-600: #2986c4;
   --color-brand-500: #33a7f5;
   --color-brand-400: #5cb9f7;
@@ -33,6 +34,13 @@
   --color-gray-100: #ebebeb;
   --color-gray-50: #f5f5f5;
 
+  /* Form/text greys used in the Figma modals (Untitled UI scale) */
+  --color-label: #344054;
+  --color-muted: #475467;
+  --color-placeholder: #667085;
+  --color-field: #d0d5dd;
+  --color-hairline: #e4e4e4;
+
   --color-ink: #171918;
   --color-line: #e2e3de;
   --color-canvas: #fbfbfb;
@@ -52,6 +60,10 @@
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  --shadow-xs: 0 1px 2px 0 rgb(16 24 40 / 0.05);
+  --shadow-xl: 0 20px 24px -4px rgb(16 24 40 / 0.1), 0 8px 8px -4px rgb(16 24 40 / 0.04);
 }
 
 html {

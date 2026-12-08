@@ -11,9 +11,16 @@ export class ApiError extends Error {
     /** Field-level validation errors, when the API returns them */
     readonly fieldErrors: Record<string, string> = {},
     readonly retryAfterSeconds?: number,
+    /** API path that failed, e.g. "auth/login" */
+    readonly path = "",
   ) {
     super(message);
     this.name = "ApiError";
+  }
+
+  /** A 401 on a normal call means the session died; on auth/* it's just bad credentials. */
+  get isSessionExpired() {
+    return this.status === 401 && !this.path.startsWith("auth/");
   }
 
   get isNetwork() {
@@ -40,7 +47,7 @@ type Json = Record<string, unknown>;
 const isObj = (v: unknown): v is Json => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** NestJS-style errors: { statusCode, message: string | string[], error, code? } */
-function toApiError(status: number, body: unknown, retryAfter: string | null): ApiError {
+function toApiError(status: number, body: unknown, retryAfter: string | null, path = ""): ApiError {
   const b = isObj(body) ? body : {};
   const inner = isObj(b.error) ? b.error : b;
   const code = String(inner.code ?? b.code ?? (typeof b.error === "string" ? b.error : "") ?? "") || `HTTP_${status}`;
@@ -68,6 +75,7 @@ function toApiError(status: number, body: unknown, retryAfter: string | null): A
     message || FRIENDLY[status] || "Something went wrong. Please try again.",
     fieldErrors,
     retryAfter ? Number(retryAfter) : undefined,
+    path,
   );
 }
 
@@ -124,7 +132,7 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
     data = text;
   }
 
-  if (!res.ok) throw toApiError(res.status, data, res.headers.get("retry-after"));
+  if (!res.ok) throw toApiError(res.status, data, res.headers.get("retry-after"), path.replace(/^\/+/, ""));
   return unwrap<T>(data);
 }
 
@@ -133,7 +141,7 @@ export async function download(path: string, query: Query, fallbackName: string)
   const res = await fetch(buildPath(path, query), { credentials: "same-origin" });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    throw toApiError(res.status, body, null);
+    throw toApiError(res.status, body, null, path);
   }
   const blob = await res.blob();
   const disposition = res.headers.get("content-disposition") ?? "";

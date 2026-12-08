@@ -6,8 +6,10 @@ import { Toaster } from "sonner";
 import { ApiError } from "@/lib/api/client";
 
 function onUnauthorized(error: unknown) {
-  if (error instanceof ApiError && error.isUnauthorized && typeof window !== "undefined") {
+  if (error instanceof ApiError && error.isSessionExpired && typeof window !== "undefined") {
     const next = encodeURIComponent(window.location.pathname + window.location.search);
+    // Deliberate full reload: drops every cached query belonging to the dead session.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign(`/?auth=login&next=${next}`);
   }
 }

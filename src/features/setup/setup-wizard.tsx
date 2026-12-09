@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Dialog } from "radix-ui";
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import { BrandLoader } from "@/components/brand/brand-loader";
 import { ErrorState } from "@/components/ui/feedback";
 import * as api from "@/lib/api/endpoints";
@@ -21,7 +21,7 @@ export function SetupWizard({ open, onClose, onComplete }: { open: boolean; onCl
   return (
     <Dialog.Root open={open} onOpenChange={(o) => !o && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[6px]" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
         <Dialog.Content
           onInteractOutside={(e) => e.preventDefault()}
           onOpenAutoFocus={(e) => {
@@ -33,7 +33,11 @@ export function SetupWizard({ open, onClose, onComplete }: { open: boolean; onCl
           }}
           className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-[678px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[20px] bg-white shadow-[var(--shadow-xl)] focus:outline-none sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)]"
         >
-          {open && <Wizard onClose={onClose} onComplete={onComplete} />}
+          {open && (
+            <WizardBoundary>
+              <Wizard onClose={onClose} onComplete={onComplete} />
+            </WizardBoundary>
+          )}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -70,7 +74,7 @@ function Wizard({ onClose, onComplete }: { onClose: () => void; onComplete: () =
       </>
     );
   }
-  return <Steps done={parseChecklist(progress.data)} income={income.data ?? null} onClose={onClose} onComplete={onComplete} />;
+  return <Steps done={parseChecklist(progress.data)} income={normaliseIncome(income.data)} onClose={onClose} onComplete={onComplete} />;
 }
 
 function Steps({
@@ -89,7 +93,12 @@ function Steps({
   const [walletId, setWalletId] = useState<string | null>(null);
   const [beneficiaryId, setBeneficiaryId] = useState<string | null>(null);
 
-  const go = (i: number) => setStep(i);
+  // Steps mount when first reached (so later steps' data loads only when needed), then stay mounted.
+  const [reached, setReached] = useState(() => firstOpenStep(done));
+  const go = (i: number) => {
+    setReached((r) => Math.max(r, i));
+    setStep(i);
+  };
   // On open and after each move, focus the step's first field (keyboard + screen readers).
   useEffect(() => {
     const pane = document.querySelectorAll<HTMLElement>("[data-setup-step]")[step];
@@ -111,7 +120,7 @@ function Steps({
     </div>
   );
 
-  // All four steps stay mounted (only the current one is shown) so going back keeps what was typed.
+  // Reached steps stay mounted (only the current one is shown) so going back keeps what was typed.
   return (
     <>
       <Pane active={step === 0}>
@@ -125,7 +134,7 @@ function Steps({
           }}
         />
       </Pane>
-      <Pane active={step === 1}>
+      <Pane active={step === 1} mounted={reached >= 1}>
         <WalletStep
           header={step === 1 ? header : null}
           doneBefore={done.wallet}
@@ -136,7 +145,7 @@ function Steps({
           }}
         />
       </Pane>
-      <Pane active={step === 2}>
+      <Pane active={step === 2} mounted={reached >= 2}>
         <RecipientStep
           header={step === 2 ? header : null}
           doneBefore={done.beneficiary}
@@ -147,17 +156,49 @@ function Steps({
           }}
         />
       </Pane>
-      <Pane active={step === 3}>
+      <Pane active={step === 3} mounted={reached >= 3}>
         <RuleStep header={step === 3 ? header : null} walletId={walletId} beneficiaryId={beneficiaryId} salaryKobo={income?.monthlyAmount ?? null} onDone={onComplete} />
       </Pane>
     </>
   );
 }
 
-function Pane({ active, children }: { active: boolean; children: React.ReactNode }) {
+function Pane({ active, mounted = true, children }: { active: boolean; mounted?: boolean; children: React.ReactNode }) {
+  if (!mounted) return <div data-setup-step hidden />;
   return (
     <div data-setup-step hidden={!active} className={active ? "flex min-h-0 flex-1 flex-col" : undefined}>
       {children}
     </div>
   );
+}
+
+/** The income response shape is undocumented: accept numeric strings, drop anything unusable. */
+function normaliseIncome(raw: unknown): Income | null {
+  const o = (raw && typeof raw === "object" && "income" in raw ? (raw as { income: unknown }).income : raw) as Record<string, unknown> | null;
+  if (!o || typeof o !== "object") return null;
+  const monthlyAmount = Number(o.monthlyAmount);
+  const paydayDay = Number(o.paydayDay);
+  if (!Number.isSafeInteger(monthlyAmount) || monthlyAmount <= 0 || !Number.isInteger(paydayDay) || paydayDay < 1 || paydayDay > 31) return null;
+  return { employerName: String(o.employerName ?? ""), monthlyAmount, paydayDay };
+}
+
+/** A render error inside the modal shows a retryable error instead of breaking the dashboard. */
+class WizardBoundary extends Component<{ children: ReactNode }, { error: unknown }> {
+  state = { error: null as unknown };
+  static getDerivedStateFromError(error: unknown) {
+    return { error };
+  }
+  componentDidCatch(error: unknown) {
+    console.error("[setup] modal crashed", error);
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <>
+        <Dialog.Title className="sr-only">Configure your Salary Partitions</Dialog.Title>
+        <Dialog.Description className="sr-only">Something went wrong</Dialog.Description>
+        <ErrorState error={this.state.error} title="Setup couldn't open" onRetry={() => this.setState({ error: null })} />
+      </>
+    );
+  }
 }

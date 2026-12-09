@@ -202,7 +202,8 @@ Response shapes are mostly undocumented in the spec, so they are kept in one fil
 Design decisions where the build differs from the Figma file:
 
 - **Contrast:** the Figma primary blue `#33A7F5` with white text is about 2.6:1, below AA. Buttons use `#2378B0` (same hue, 4.8:1) and text links use `#1F6493` (6.4:1).
-- **Logo:** vector-traced from the Figma export so it stays sharp at every size and can render in brand blue (nav) or black (modals).
+- **Logo:** vector-traced from the Figma export so it stays sharp at every size and can render in brand blue (nav) or black (modals). The favicon (`favicon.ico` 16/32/48, `icon.svg`), Apple touch icon and web-manifest icons are generated from the same vector.
+- **Loading:** a branded loader (the logo inside a rotating ring) shows while pages load, during sign-in and sign-out, and while a selfie is checked; inline lists use skeletons. It's announced to screen readers and stops spinning when reduced motion is on.
 - **Screens not in Figma** — set password, notifications drawer, idle-timeout warning, rate-limit notice, camera fallback, and loading/error states — reuse existing Figma patterns (auth modal, transaction details drawer).
 - **KYC:** the active step uses an accessible blue (the Figma blue fails contrast on the light panel); on phones the stepper sits in a row above the form, and the BVN/NIN switch shows short labels.
 - **Responsive:** Figma is designed at 1440 px. From 1280 px up the layout follows it exactly; below that, content stacks, and the nav collapses into a menu.

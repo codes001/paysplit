@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 30" width="30" height="30">
+  <defs>
+    <mask id="gap"><rect width="30" height="30" fill="#fff"/><path d="M1 29 29 1" stroke="#000" stroke-width="2.4"/></mask>
+    <mask id="ends"><rect width="30" height="30" fill="#fff"/><path d="M9.82 2.5h10.36l7.32 7.32v10.36l-7.32 7.32H9.82L2.5 20.18V9.82z" fill="#000"/></mask>
+  </defs>
+  <path d="M9.82 2.5h10.36l7.32 7.32v10.36l-7.32 7.32H9.82L2.5 20.18V9.82z" fill="#33a7f5" mask="url(#gap)"/>
+  <path d="M3.2 26.8 26.8 3.2" stroke="#33a7f5" stroke-width="1.8" stroke-linecap="round" mask="url(#ends)"/>
+</svg>

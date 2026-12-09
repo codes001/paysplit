@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BrandLoader } from "@/components/brand/brand-loader";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { auth } from "@/lib/api/endpoints";
@@ -28,6 +29,7 @@ export function IdleGuard() {
   const router = useRouter();
   const qc = useQueryClient();
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const [leaving, setLeaving] = useState(false);
   const last = useRef(0);
   const signingOut = useRef(false);
   const warning = useRef(false);
@@ -47,6 +49,7 @@ export function IdleGuard() {
   const signOut = useCallback(async () => {
     if (signingOut.current) return;
     signingOut.current = true;
+    setLeaving(true);
     await auth.logout().catch(() => {});
     qc.clear();
     router.replace("/?auth=login&reason=idle");
@@ -77,6 +80,7 @@ export function IdleGuard() {
     };
   }, [touch, signOut]);
 
+  if (leaving) return <BrandLoader variant="overlay" label="Signing you out" />;
   return (
     <Modal
       open={secondsLeft !== null}

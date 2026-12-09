@@ -1,11 +1,14 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: { default: "PaySplit", template: "%s · PaySplit" },
   description: "Automatically split your salary into savings, bills and the people you support.",
+  applicationName: "PaySplit",
 };
+
+export const viewport: Viewport = { themeColor: "#33a7f5" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

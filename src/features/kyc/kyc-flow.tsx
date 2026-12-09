@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { ErrorState, LoadingRegion, Skeleton } from "@/components/ui/feedback";
+import { BrandLoader } from "@/components/brand/brand-loader";
+import { ErrorState } from "@/components/ui/feedback";
 import { Modal } from "@/components/ui/modal";
 import { CelebrationBadge } from "@/components/brand/celebration-badge";
 import { kyc } from "@/lib/api/endpoints";
@@ -22,15 +23,19 @@ import { ProfileStep } from "./profile-step";
  */
 export function KycFlow() {
   const status = useKycStatus();
-  const countries = useQuery({ queryKey: qk.kycCountries, queryFn: kyc.countries, staleTime: Infinity });
+  const countries = useQuery({
+    queryKey: qk.kycCountries,
+    queryFn: kyc.countries,
+    staleTime: Infinity,
+  });
   const me = useMe();
 
   if (status.isPending || countries.isPending) {
     return (
-      <LoadingRegion label="Loading verification" className="grid gap-4 rounded-[30px] border border-gray-100 bg-white p-[15px] lg:grid-cols-[491fr_859fr]">
-        <Skeleton className="h-40 rounded-[24px] lg:h-[706px]" />
-        <Skeleton className="h-[500px] rounded-[24px] lg:h-[706px]" />
-      </LoadingRegion>
+      <BrandLoader
+        label="Loading your verification"
+        className="rounded-[30px] border border-gray-100 bg-white"
+      />
     );
   }
   if (status.isError || countries.isError) {
@@ -74,19 +79,30 @@ function KycSteps({
   const router = useRouter();
   const qc = useQueryClient();
   const [view, setView] = useState<KycView>(initialView);
-  const [country, setCountry] = useState<KycCountry | undefined>(() => countries.find((c) => c.code === initialCountry));
+  const [country, setCountry] = useState<KycCountry | undefined>(() =>
+    countries.find((c) => c.code === initialCountry),
+  );
   const [idSummary, setIdSummary] = useState("ID");
+  const [leaving, setLeaving] = useState(false);
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: qk.kycStatus });
     qc.invalidateQueries({ queryKey: qk.me });
   };
 
-  const previous = view === "identity" ? () => setView("profile") : view === "liveness" ? () => setView("identity") : undefined;
+  const previous =
+    view === "identity"
+      ? () => setView("profile")
+      : view === "liveness"
+        ? () => setView("identity")
+        : undefined;
 
   return (
     <>
-      <KycShell view={view === "approved" ? "liveness" : view} onPrevious={previous}>
+      <KycShell
+        view={view === "approved" ? "liveness" : view}
+        onPrevious={previous}
+      >
         {view === "profile" && (
           <ProfileStep
             countries={countries}
@@ -122,21 +138,37 @@ function KycSteps({
         )}
       </KycShell>
 
+      {leaving && (
+        <BrandLoader variant="overlay" label="Opening your setup checklist" />
+      )}
       {/* Figma "modal-on_kyc-3": Identity Approved */}
       <Modal
-        open={view === "approved"}
+        open={view === "approved" && !leaving}
         onOpenChange={() => {}}
         icon={<CelebrationBadge />}
-        title={<span className="text-[28px] font-normal leading-9 text-[#1f1f1f]">Identity Approved</span>}
+        title={
+          <span className="text-[28px] font-normal leading-9 text-[#1f1f1f]">
+            Identity Approved
+          </span>
+        }
         description={
           <span className="text-base text-gray-600">
-            Your {idSummary} and liveness check have been authenticated by the provider.
+            Your {idSummary} and liveness check have been authenticated by the
+            provider.
           </span>
         }
         className="max-w-[415px]"
         dismissible={false}
         footer={
-          <Button size="lg" className="w-full" data-autofocus onClick={() => router.push("/dashboard?setup=1")}>
+          <Button
+            size="lg"
+            className="w-full"
+            data-autofocus
+            onClick={() => {
+              setLeaving(true);
+              router.push("/dashboard?setup=1");
+            }}
+          >
             Continue to Setup Checklist
           </Button>
         }

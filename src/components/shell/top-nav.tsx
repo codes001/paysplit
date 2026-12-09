@@ -7,6 +7,7 @@ import { DropdownMenu } from "radix-ui";
 import { Bell, Copy, LogOut, Menu, Search, Settings, User as UserIcon, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { BrandLoader } from "@/components/brand/brand-loader";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -214,8 +215,9 @@ function ProfileMenu() {
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
 
+      {signingOut && <BrandLoader variant="overlay" label="Signing you out" />}
       <Modal
-        open={confirmOut}
+        open={confirmOut && !signingOut}
         onOpenChange={setConfirmOut}
         title="Sign out of PaySplit?"
         description="If you sign out, you'll need to sign in again to access your account."

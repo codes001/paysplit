@@ -70,6 +70,16 @@ html {
   color-scheme: light;
 }
 
+/* Animated ellipsis for the brand loader label */
+@keyframes ps-dots {
+  from {
+    width: 0;
+  }
+  to {
+    width: 1.25em;
+  }
+}
+
 body {
   background: var(--color-canvas);
   color: var(--color-ink);

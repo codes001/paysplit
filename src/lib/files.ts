@@ -23,3 +23,15 @@ export async function validateImageUpload(file: File): Promise<string | null> {
 }
 
 export { sniff as sniffImageType };
+
+/** Profile photos (API: PNG, JPG or WebP, up to 5 MB). */
+export const MAX_PROFILE_IMAGE_BYTES = 5 * 1024 * 1024;
+
+export async function validateProfileImage(file: File): Promise<string | null> {
+  if (file.size === 0) return "That file is empty.";
+  if (file.size > MAX_PROFILE_IMAGE_BYTES) return `That file is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is 5 MB.`;
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const webp = head.length >= 12 && String.fromCharCode(...head.slice(0, 4)) === "RIFF" && String.fromCharCode(...head.slice(8, 12)) === "WEBP";
+  if (!sniff(head) && !webp) return "Upload a PNG, JPG or WebP image.";
+  return null;
+}

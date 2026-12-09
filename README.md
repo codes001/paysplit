@@ -60,7 +60,7 @@ Browser ──► Next.js (Vercel) ──────────────►
 - **Next.js 16 App Router.** Pages are client-rendered against the API; the server's job is the BFF proxy and the route guard.
 - **Backend-for-frontend proxy** (`src/app/api/ps/[...path]/route.ts`). The browser never talks to the API directly and never sees a token. Every request goes through one pipeline:
   1. block `admin/*` routes and unknown methods; reject cross-origin writes (CSRF);
-  2. cap request bodies at 5 MB;
+  2. cap request bodies at 6 MB (room for a 5 MB profile photo);
   3. **idempotency**: duplicate writes with the same `Idempotency-Key` reach the API once;
   4. attach the bearer token from an **httpOnly, SameSite=Lax** cookie, pass the user's IP (`X-Forwarded-For` / `X-Real-IP`, validated) so the API's per-IP limits apply per user rather than to the proxy's shared IPs, and forward with a 20 s timeout;
   5. move tokens from login / email-verification / password responses into cookies and strip them from the body.
@@ -171,6 +171,26 @@ src/
 - If a wallet or beneficiary response doesn't include its rule, the page finds it in `GET /split-rules`.
 - The backend's messages are shown as-is (e.g. `WALLET_NAME_TAKEN`, `WALLET_NOT_EMPTY`, `INSUFFICIENT_BALANCE`, `ACCOUNT_NOT_FOUND`), next to the field when there is one.
 
+## Split Rules
+
+`/split-rules` (Split-Rules + split-rule-modal):
+
+- **Summary**: monthly salary baseline, total allocated, spend-account remainder (`GET /split-rules/summary`), and a stacked **allocation bar** with one segment per active rule in priority order, labelled by destination, plus "Spend Balance". Each segment uses the API's `allocatedThisMonth` when present; otherwise fixed amounts are taken as-is and percentages are taken from the baseline (rounded down).
+- **All Salary Rules**: search, All / Active / Paused, pages; destination shown as "Name (Bank)" or "Name (wallet)"; method as ₦ or %; date created; allocated this month. Row actions: **pause / resume** (`PATCH { status }`), **edit**, **delete** (with confirmation).
+- **Add New Rule** opens "Create Split Rule" (same form and checks as setup step 4). Editing sends `method` and `value` together, as the API requires.
+- **Run Split Now** (not in Figma): confirm → `POST /split-runs` → result with amount allocated, what's left, and each skipped rule with its reason. Backend errors (`NO_ACTIVE_RULES`, `NOTHING_TO_SPLIT`, `SALARY_ACCOUNT_NOT_ACTIVE`) are shown as sent.
+
+## Profile & Setting
+
+`/settings` (Profile__Setting), from `GET /users/me/profile` with fallbacks to `auth/me`, `salary-account` and `notification-preferences`:
+
+- **Profile card**: photo, name, tier, account ID (copy), member since, **Change profile photo** (PNG/JPG/WebP ≤ 5 MB, checked by magic bytes, `PUT /users/me/profile-image`).
+- **Account details** (copy), **wallets**, **Here to help** (shows "Contact support" when `NEXT_PUBLIC_SUPPORT_EMAIL` is set; the API has no support endpoint).
+- **Personal details**: names are read-only once KYC is approved (the API returns `NAME_LOCKED`); email is read-only; phone has a country-code picker and is sent in E.164. Only changed fields are sent (`PATCH /users/me`).
+- **Salary income source**: `PUT /setup/income`. Each section shows Save / Cancel only when something changed.
+- **Notifications**: Push / SMS / Email tabs with four switches each; every switch saves straight away with a partial `PUT /users/me/notification-preferences` and flips back if the save fails. Notes that only email is delivered today.
+- **Security**: password last updated, **Change password** (current / new / confirm with the password rules; `POST /auth/password/change`). The API signs out other sessions and returns a new token, which the BFF swaps into the cookie, so this device stays signed in.
+
 ## Money handling
 
 - Every amount is **integer kobo**. User input is parsed as a string straight into kobo (`parseNairaInput`), never through a float, so `"1.15"` is exactly `115`.
@@ -206,7 +226,7 @@ src/
 - Every failed API call is logged as one structured JSON line (`event: upstream_error`, method, route, status, the API's error code and message). Request bodies, IDs and tokens are never logged. Lines appear in Vercel's runtime logs.
 
 **Data handling**
-- Cross-origin writes are rejected (Origin check), `admin/*` is blocked, and request bodies are capped at 5 MB.
+- Cross-origin writes are rejected (Origin check), `admin/*` is blocked, and request bodies are capped at 6 MB.
 - The API URL is server-only; secrets stay in an ignored `.env`, and a pre-commit hook blocks committing one.
 - BVN/NIN inputs have autocomplete off, account numbers are masked, user content is rendered through React (never raw HTML), and nothing sensitive is logged.
 
@@ -229,15 +249,22 @@ Targeting **WCAG 2.2 AA**:
 ## Testing
 
 ```bash
-npm test        # 100 unit tests
+npm test        # 170 tests (unit + API contract)
+npm run test:api  # live check against the real API (see below)
 ```
 
 - **Money:** naira parsing and formatting, basis points, the PRD salary example, skip-not-partial, priority ties, over-allocation, payday rollover (short months, leap years, Lagos midnight).
 - **Idempotency:** concurrent duplicates merged into one call, successes replayed, failures (422/429/503) never stored, key reuse rejected, expiry, per-client separation.
 - **KYC state:** resuming from `currentStep`, attempts left, E.164 phone numbers and per-country lengths.
+- **API contract** (`src/lib/api/endpoints.test.ts`): every endpoint function is called with `fetch` stubbed, and the test checks the exact method, path, query string, JSON body or multipart field, and idempotency header the API documents (41 endpoints), plus envelope unwrapping, list normalisation, 204s, and error mapping (domain codes, validation arrays → field errors, 429 + Retry-After, 401 session vs bad credentials, offline).
+- **Split rules & settings:** rule amounts, bar segments, destination labels, run results; profile reading in nested/flat/junk shapes, preferences, phone splitting, dates.
 - **Ledger & destinations:** transaction kind and amount labels, Lagos-time formats, pagination pages, rule values, goal progress, CSV escaping, wallet / beneficiary response shapes, finding a linked rule.
 - **Dashboard data:** summary and cash-flow parsing in several shapes (and junk), axis steps, compact naira, date labels, onboarding percent.
 - **Setup state:** reading `setupChecklist` in either shape (list or map), the resume step, payday ordinals, live naira formatting.
+
+### Live API check
+
+`npm run test:api` logs in to the real backend with a test account and checks every read endpoint the app uses: status, the fields the UI reads, and the top-level keys actually returned, so a change in the (undocumented) response shapes shows up straight away. `-- --write` also creates, reads, edits and deletes a test wallet. Set `PAYSPLIT_TEST_EMAIL` and `PAYSPLIT_TEST_PASSWORD` in `.env` (never committed); the token is never printed.
 
 End-to-end checks were run in headless Chrome against a mock of the API, using a fake camera:
 - sign-up through the welcome modal; KYC profile → BVN → liveness → approved;
@@ -246,6 +273,7 @@ End-to-end checks were run in headless Chrome against a mock of the API, using a
 - the setup checklist: validation, all four steps saved, Go Back without duplicates, an unknown account showing the backend's message, the resolved name, an over-salary amount, a percentage rule to a beneficiary (`12.5` sent), resuming at the right step, and Esc to close;
 - the dashboard with data and empty: hiding the balance, activity tabs and search, CSV export, chart keyboard navigation and range change, notifications from the carousel, creating a wallet, and the onboarding checklist links;
 - Transactions and Destinations (49 checks, each asserting the exact request sent): pagination, tabs and search parameters, filtered CSV export, the details drawer and deep link, PDF receipts, exporting selected rows; creating a wallet (duplicate-name error, then Create Rule with the new wallet pre-selected), reconfiguring a rule, editing a wallet, moving funds (over-balance check, amount in kobo), deleting a non-empty wallet (backend message), filtering, editing, pausing, deleting and adding beneficiaries, and copying an account number;
+- Split Rules and Profile & Setting (38 checks on the exact requests): summary maths and bar order, filters and search, pause/resume, create (beneficiary, kobo), edit (percentage, method + value together), delete, Run Now with a skipped rule; phone saved as E.164 with only changed fields, short phone caught, income PUT, a notification switch saving a partial update, a renamed PDF rejected as a photo, a PNG uploaded as multipart, wrong current password shown on the field, and staying signed in after a password change;
 - every page checked for horizontal overflow at 320, 375, 768, 1024, 1280 and 1440 px.
 
 ---
@@ -273,6 +301,7 @@ Design decisions where the build differs from the Figma file:
 - **Setup modal copy:** the frames say "Complete 5 steps" (there are 4), "Lunch Dashboard" and "Fix Amount"; the build says "4 steps", "Launch Dashboard" and "Fixed Amount". Step 2's stepper reads "Savings Vault" in one frame and "Savings Pocket" in the others; the build uses "Savings Pocket".
 - **Dashboard:** the chart's axis labels are computed from the data (round steps such as ₦200k) rather than the placeholder ₦65/₦45/₦25. The activity table's checkbox column isn't included, as the design gives it no action. The onboarding banner's text changes to "Add your salary source…" once KYC is done.
 - **Destinations:** "Move" opens a move-to-salary form, and wallet detail has a Delete button (the API supports it), both in the existing modal style. Editing a beneficiary only changes category, narration and active/paused, as the API allows.
+- **Split Rules / Settings:** "Run Split Now" and its result, the Change Password modal, and Save / Cancel rows on the settings forms are additions in the existing style. Notification rows use the API's four real preferences instead of the placeholder text. The modal subtitle is completed ("…according to your rules.").
 - **Screens not in Figma** — set password, notifications drawer, idle-timeout warning, rate-limit notice, camera fallback, and loading/error states — reuse existing Figma patterns (auth modal, transaction details drawer).
 - **KYC:** the active step uses an accessible blue (the Figma blue fails contrast on the light panel); on phones the stepper sits in a row above the form, and the BVN/NIN switch shows short labels.
 - **Responsive:** Figma is designed at 1440 px. From 1280 px up the layout follows it exactly; below that, content stacks, and the nav collapses into a menu.

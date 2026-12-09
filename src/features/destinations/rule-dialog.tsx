@@ -26,7 +26,12 @@ export function RuleDialog({
   const income = useQuery({ queryKey: qk.income, queryFn: api.setup.getIncome, enabled: open });
   const salary = Number.isSafeInteger(income.data?.monthlyAmount) ? income.data!.monthlyAmount : null;
   return (
-    <FancyModal open={open} onOpenChange={onOpenChange} title={rule ? "Reconfigure Split Rule" : "Create Split Rule"}>
+    <FancyModal
+      open={open}
+      onOpenChange={onOpenChange}
+      title={rule ? "Reconfigure Split Rule" : "Create Split Rule"}
+      description={rule ? "Change how this rule splits your salary." : "Configure automatic distribution of incoming funds according to your rules."}
+    >
       {open && (
         <RuleStep
           key={rule?.id ?? destination?.id ?? "new"}

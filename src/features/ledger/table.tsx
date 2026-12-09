@@ -64,7 +64,7 @@ export function SearchBox({ value, onChange, label, autoFocus }: { value: string
 }
 
 /** Segmented tabs (white pill on grey), as in every table header. */
-export function Tabs<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { id: T; label: string }[]; label: string }) {
+export function Tabs<T extends string>({ value, onChange, options, label, tone = "neutral" }: { value: T; onChange: (v: T) => void; options: { id: T; label: string }[]; label: string; tone?: "neutral" | "brand" }) {
   return (
     <div role="tablist" aria-label={label} className="flex rounded-[12px] border border-[#e4e4e4] bg-[#f4f4f4] p-1">
       {options.map((o) => (
@@ -76,7 +76,7 @@ export function Tabs<T extends string>({ value, onChange, options, label }: { va
           onClick={() => onChange(o.id)}
           className={cn(
             "flex-1 rounded-[9px] px-3 py-1.5 text-[15px] whitespace-nowrap text-ink transition-colors sm:flex-none sm:text-base",
-            value === o.id ? "bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)]" : "hover:bg-white/60",
+            value === o.id ? (tone === "brand" ? "bg-[#ebf6fe] text-brand-700" : "bg-white shadow-[0_1px_2px_rgba(16,24,40,0.06)]") : tone === "brand" ? "text-[#5f5f5f] hover:bg-white/60" : "hover:bg-white/60",
           )}
         >
           {o.label}

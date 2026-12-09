@@ -17,7 +17,7 @@ import {
  *
  * Request pipeline:
  *   1. block admin routes and unknown methods; reject cross-origin writes (CSRF)
- *   2. cap request bodies at 5 MB
+ *   2. cap request bodies at 6 MB (5 MB photos + multipart overhead)
  *   3. idempotency: duplicate writes with the same Idempotency-Key hit the API once
  *   4. forward with the bearer token from the httpOnly cookie
  *   5. move tokens from auth responses into cookies and strip them from the body
@@ -27,7 +27,8 @@ import {
  */
 
 const UPSTREAM_TIMEOUT_MS = 20_000;
-const MAX_BODY_BYTES = 5 * 1024 * 1024;
+// 5 MB profile photos plus multipart overhead; the API enforces its own per-endpoint limits.
+const MAX_BODY_BYTES = 6 * 1024 * 1024;
 const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 const FORWARD_REQ_HEADERS = ["content-type", "accept", "idempotency-key"];
 const FORWARD_RES_HEADERS = ["content-type", "content-disposition", "retry-after"];

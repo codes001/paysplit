@@ -2,8 +2,11 @@
  * Per-client, per-action rate limiting for the BFF.
  *
  * Sensitive actions (logging in, verifying codes, KYC submissions, moving money)
- * allow 5 attempts per 15 minutes per client. A successful auth attempt clears its
+ * allow 5 attempts per 3 hours per client. A successful auth attempt clears its
  * counter, so a user who finally types the right password isn't locked out later.
+ *
+ * Switched off unless RATE_LIMIT_ENABLED=true (so it doesn't get in the way while
+ * the app is being tested against the sandbox).
  *
  * Storage is in-memory, so each server instance counts separately: on a single
  * instance (local, or a warm Vercel function) this is exact; across a fleet it's
@@ -13,8 +16,12 @@
 
 export type Rule = { bucket: string; limit: number; windowMs: number; resetOnSuccess?: boolean };
 
-const FIFTEEN_MIN = 15 * 60_000;
-const strict = (bucket: string, resetOnSuccess = false): Rule => ({ bucket, limit: 5, windowMs: FIFTEEN_MIN, resetOnSuccess });
+export const STRICT_WINDOW_MS = 3 * 60 * 60_000; // 3 hours
+const strict = (bucket: string, resetOnSuccess = false): Rule => ({ bucket, limit: 5, windowMs: STRICT_WINDOW_MS, resetOnSuccess });
+
+export function rateLimitEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.RATE_LIMIT_ENABLED === "true";
+}
 
 /** Exact routes (method + path) that are rate-limited strictly. */
 const STRICT: Record<string, Rule> = {
@@ -82,6 +89,6 @@ export class RateLimiter {
   private sweep(t: number) {
     if (t - this.lastSweep < 60_000) return;
     this.lastSweep = t;
-    for (const [k, w] of this.store) if (!w.hits.some((h) => t - h < FIFTEEN_MIN)) this.store.delete(k);
+    for (const [k, w] of this.store) if (!w.hits.some((h) => t - h < STRICT_WINDOW_MS)) this.store.delete(k);
   }
 }

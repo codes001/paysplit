@@ -29,6 +29,8 @@ npm run dev               # http://localhost:3000
 | Variable | Where it's used | Example |
 |---|---|---|
 | `PAYSPLIT_API_URL` | Server only — the BFF proxy forwards to `${PAYSPLIT_API_URL}/api/v1/*` | The hosted sandbox base URL from the assessment brief |
+| `RATE_LIMIT_ENABLED` | Server only — turns on the 5-attempt / 3-hour limit on sensitive actions | `false` (default) while testing; `true` in production |
+| `NEXT_PUBLIC_SANDBOX` | Browser — shows the KYC provider's sandbox test numbers when a BVN/NIN isn't found | `true` (default) on the sandbox; `false` in production |
 
 `.env` is git-ignored and a pre-commit hook (`.githooks/pre-commit`, enabled by `npm install`) refuses to commit any real env file. The variable has no `NEXT_PUBLIC_` prefix, so it never reaches the browser bundle.
 
@@ -108,7 +110,8 @@ src/
 - The region (Nigeria vs International) defaults from the country in step 1.
 - **Liveness** shows the camera inside the oval over a blurred copy of the feed, captures a centred square frame, and re-encodes it as JPEG until it is under 2 MB. If there is no camera or access is denied, the user can upload a photo instead. The camera is released when the step closes.
 - **Uploads** are checked in the browser before sending: size, type, and the file's magic bytes (a renamed PDF is rejected).
-- Provider errors are turned into specific messages (name mismatch, ID not found, no face, not live, face mismatch, provider unavailable, daily attempt limit).
+- Provider errors are turned into specific messages (name mismatch, ID not found, no face, not live, face mismatch, provider unavailable, attempt limit).
+- **Sandbox testing:** the API verifies through Dojah's **sandbox**, which only recognises Dojah's test numbers — **BVN `22222222222`** and **NIN `70123456789`**. Real BVNs/NINs return "not found" there. When that happens the form offers the test number (one click fills it in). Hide this with `NEXT_PUBLIC_SANDBOX=false`.
 
 ## Money handling
 
@@ -128,12 +131,12 @@ src/
 - **Idle timeout:** after 14 minutes without activity a warning appears; at 15 minutes the user is signed out. Activity in any tab counts.
 - A 401 on any authenticated call clears the cookie and returns the user to the login modal.
 
-**Rate limiting (5 attempts per action)**
-- Sensitive actions allow **5 attempts per 15 minutes**: login, sign-up, email code, resend, set/reset/change password, KYC profile, identity, liveness, salary-account identity, Run Now and moving money. The 6th attempt gets `429` with `Retry-After`.
+**Rate limiting (5 attempts per action)** — switched on with `RATE_LIMIT_ENABLED=true`
+- Sensitive actions allow **5 attempts per 3 hours**: login, sign-up, email code, resend, set/reset/change password, KYC profile, identity, liveness, salary-account identity, Run Now and moving money. The 6th attempt gets `429` with `Retry-After`.
 - Counted per client (hashed session, or IP when signed out). Login, sign-up and the reset flow are **also counted per email address**, so rotating IPs can't brute-force one account.
 - Successful logins and code checks reset their counter. Both KYC identity routes share one counter.
 - Other writes are limited to 60/min and reads to 300/min, so a runaway loop can't flood the API.
-- The UI shows a **live countdown** and disables the submit button until the lock lifts.
+- The UI shows a **live countdown** and disables the submit button until the lock lifts. The API's own limits (e.g. its BVN/NIN attempt cap) produce the same countdown, using its `Retry-After` when sent.
 - Limits are held in memory per server instance: exact on one instance, best-effort across many. A shared store (e.g. Upstash Redis) is the production upgrade. The API also enforces its own limits, such as a daily BVN/NIN cap.
 
 **Idempotency**
@@ -144,6 +147,9 @@ src/
 **Browser hardening**
 - **Content-Security-Policy:** `default-src 'self'`, `connect-src 'self'` (the browser only talks to our origin), `object-src 'none'`, `frame-ancestors 'none'`, `base-uri` and `form-action 'self'`. Scripts allow `'unsafe-inline'` because nonce-based CSP is incompatible with Next's Partial Prerendering (`cacheComponents`).
 - `X-Frame-Options: DENY`, `nosniff`, a strict `Referrer-Policy`, HSTS, `Cross-Origin-Opener-Policy: same-origin`, and a `Permissions-Policy` allowing only the camera.
+
+**Observability**
+- Every failed API call is logged as one structured JSON line (`event: upstream_error`, method, route, status, the API's error code and message). Request bodies, IDs and tokens are never logged. Lines appear in Vercel's runtime logs.
 
 **Data handling**
 - Cross-origin writes are rejected (Origin check), `admin/*` is blocked, and request bodies are capped at 5 MB.
@@ -169,7 +175,7 @@ Targeting **WCAG 2.2 AA**:
 ## Testing
 
 ```bash
-npm test        # 54 unit tests
+npm test        # 55 unit tests
 ```
 
 - **Money:** naira parsing and formatting, basis points, the PRD salary example, skip-not-partial, priority ties, over-allocation, payday rollover (short months, leap years, Lagos midnight).

@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { IdempotencyStore, KEY_PATTERN, sha256Hex, type StoredResponse } from "@/server/idempotency";
-import { RateLimiter, ruleFor } from "@/server/rate-limit";
+import { RateLimiter, rateLimitEnabled, ruleFor } from "@/server/rate-limit";
 import {
   SESSION_COOKIE,
   SETUP_COOKIE,
@@ -18,7 +18,7 @@ import {
  * Request pipeline:
  *   1. block admin routes and unknown methods; reject cross-origin writes (CSRF)
  *   2. cap request bodies at 5 MB
- *   3. rate limit per client and per action (5 tries / 15 min for sensitive actions)
+ *   3. rate limit per client and per action (5 tries / 3 h for sensitive actions; RATE_LIMIT_ENABLED=true)
  *   4. idempotency: duplicate writes with the same Idempotency-Key hit the API once
  *   5. forward with the bearer token from the httpOnly cookie
  *   6. move tokens from auth responses into cookies and strip them from the body
@@ -61,13 +61,17 @@ async function clientId(req: NextRequest, token: string | undefined): Promise<st
 }
 
 function tooMany(retryAfterSec: number) {
-  const mins = Math.ceil(retryAfterSec / 60);
-  return errorResponse(
-    429,
-    "RATE_LIMITED",
-    `Too many attempts. Please wait ${mins} minute${mins === 1 ? "" : "s"} and try again.`,
-    { "retry-after": String(retryAfterSec) },
-  );
+  return errorResponse(429, "RATE_LIMITED", `Too many attempts. Please try again in ${humanWait(retryAfterSec)}.`, {
+    "retry-after": String(retryAfterSec),
+  });
+}
+
+function humanWait(sec: number): string {
+  const h = Math.floor(sec / 3600);
+  const m = Math.ceil((sec % 3600) / 60);
+  if (h && m) return `${h}h ${m}m`;
+  if (h) return `${h} hour${h === 1 ? "" : "s"}`;
+  return `${m} minute${m === 1 ? "" : "s"}`;
 }
 
 async function handle(req: NextRequest, ctx: Ctx) {
@@ -106,9 +110,12 @@ async function handle(req: NextRequest, ctx: Ctx) {
   if (PER_EMAIL.has(route) && typeof jsonBody?.email === "string") {
     scopes.push(`email:${(await sha256Hex(jsonBody.email.trim().toLowerCase())).slice(0, 32)}`);
   }
-  for (const scope of scopes) {
-    const r = limiter.hit(scope, rule);
-    if (!r.allowed) return tooMany(r.retryAfterSec);
+  const limiting = rateLimitEnabled();
+  if (limiting) {
+    for (const scope of scopes) {
+      const r = limiter.hit(scope, rule);
+      if (!r.allowed) return tooMany(r.retryAfterSec);
+    }
   }
 
   // --- Forward (optionally idempotent) -----------------------------------------
@@ -129,7 +136,7 @@ async function handle(req: NextRequest, ctx: Ctx) {
     res = await forward();
   }
 
-  if (rule.resetOnSuccess && res.status >= 200 && res.status < 300) {
+  if (limiting && rule.resetOnSuccess && res.status >= 200 && res.status < 300) {
     for (const scope of scopes) limiter.reset(scope, rule);
   }
   return res;
@@ -186,6 +193,7 @@ async function callUpstream(opts: {
   }
 
   const json: unknown = await upstream.json().catch(() => null);
+  if (!upstream.ok) logUpstreamError(method, route, upstream.status, json);
 
   if (upstream.ok && TOKEN_ROUTES.includes(route)) {
     const { token, safeBody } = extractToken(json);
@@ -207,6 +215,27 @@ async function callUpstream(opts: {
     res.cookies.set(expiredCookie(SESSION_COOKIE));
   }
   return res;
+}
+
+/**
+ * One structured line per failed API call — route, status and the API's error
+ * code/message only. Never request bodies or ids (BVN/NIN, account numbers).
+ */
+function logUpstreamError(method: string, route: string, status: number, body: unknown) {
+  const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+  const inner = (b.error && typeof b.error === "object" ? b.error : b) as Record<string, unknown>;
+  const message = Array.isArray(inner.message) ? inner.message.join("; ") : inner.message;
+  console.warn(
+    JSON.stringify({
+      event: "upstream_error",
+      method,
+      // ids in paths (wallets/<uuid>) are fine; nothing in our routes carries PII
+      route,
+      status,
+      code: inner.code ?? b.code ?? null,
+      message: typeof message === "string" ? message.slice(0, 200) : null,
+    }),
+  );
 }
 
 async function toStored(res: NextResponse): Promise<StoredResponse> {

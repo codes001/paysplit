@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { IdempotencyStore, type StoredResponse } from "./idempotency";
-import { RateLimiter, ruleFor } from "./rate-limit";
+import { RateLimiter, rateLimitEnabled, ruleFor } from "./rate-limit";
 
 describe("rate limiting", () => {
+  it("is off unless RATE_LIMIT_ENABLED=true", () => {
+    expect(rateLimitEnabled({})).toBe(false);
+    expect(rateLimitEnabled({ RATE_LIMIT_ENABLED: "false" })).toBe(false);
+    expect(rateLimitEnabled({ RATE_LIMIT_ENABLED: "true" })).toBe(true);
+  });
+
   it("applies the strict 5-attempt rule to sensitive actions", () => {
     expect(ruleFor("POST", "auth/login")).toMatchObject({ limit: 5, bucket: "login" });
     expect(ruleFor("POST", "kyc/liveness").limit).toBe(5);
@@ -17,9 +23,9 @@ describe("rate limiting", () => {
     const rule = ruleFor("POST", "auth/login");
     for (let i = 0; i < 5; i++) expect(rl.hit("ip:1", rule).allowed).toBe(true);
     const blocked = rl.hit("ip:1", rule);
-    expect(blocked).toEqual({ allowed: false, retryAfterSec: 900 });
-    now += 5 * 60_000;
-    expect(rl.hit("ip:1", rule)).toEqual({ allowed: false, retryAfterSec: 600 });
+    expect(blocked).toEqual({ allowed: false, retryAfterSec: 3 * 3600 });
+    now += 60 * 60_000;
+    expect(rl.hit("ip:1", rule)).toEqual({ allowed: false, retryAfterSec: 2 * 3600 });
   });
 
   it("allows again once the oldest attempt leaves the window", () => {
@@ -27,7 +33,7 @@ describe("rate limiting", () => {
     const rl = new RateLimiter(() => now);
     const rule = ruleFor("POST", "kyc/identity/nigeria");
     for (let i = 0; i < 5; i++) rl.hit("u", rule);
-    now += 15 * 60_000;
+    now += 3 * 60 * 60_000;
     expect(rl.hit("u", rule).allowed).toBe(true);
   });
 

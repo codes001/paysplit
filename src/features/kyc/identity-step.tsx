@@ -78,6 +78,29 @@ const ID_HELP: Record<IdentityMethod, string> = {
   nin: "Dial *346# on your registered mobile number to check your NIN.",
 };
 
+/**
+ * The API verifies through Dojah's sandbox, which only recognises published test
+ * numbers — real BVNs/NINs come back "not found". Shown to testers unless
+ * NEXT_PUBLIC_SANDBOX=false (set that in production).
+ */
+const SANDBOX = process.env.NEXT_PUBLIC_SANDBOX !== "false";
+const SANDBOX_IDS: Record<IdentityMethod, string> = { bvn: "22222222222", nin: "70123456789" };
+
+function SandboxHint({ method, onUse }: { method: IdentityMethod; onUse: (id: string) => void }) {
+  if (!SANDBOX) return null;
+  const id = SANDBOX_IDS[method];
+  return (
+    <p className="rounded-[12px] bg-brand-50 px-3.5 py-3 text-sm text-brand-850" role="note">
+      <strong className="font-semibold">Testing on the sandbox?</strong> Real {method.toUpperCase()}s aren&apos;t on record there.
+      Use the provider&apos;s test {method.toUpperCase()}{" "}
+      <button type="button" onClick={() => onUse(id)} className="font-mono font-semibold underline underline-offset-2">
+        {id}
+      </button>
+      .
+    </p>
+  );
+}
+
 const SECURITY_NOTE =
   "Your identifier is strictly encrypted and transmitted via secure TLS to the approved verification provider. It is never logged in plaintext.";
 
@@ -85,7 +108,9 @@ function identityErrorMessage(err: unknown, label: string): string | undefined {
   if (!(err instanceof ApiError)) return undefined;
   const code = err.code.toUpperCase();
   if (err.status === 503) return "The verification provider is unavailable right now. Please try again in a few minutes.";
-  if (err.status === 429 && code !== "RATE_LIMITED") return "You've reached today's verification attempt limit. Please try again tomorrow.";
+  if (err.status === 429 && code !== "RATE_LIMITED") {
+    return "You've reached the verification attempt limit. Please try again in about 3 hours.";
+  }
   if (code.includes("MISMATCH")) return `The name on this ${label} doesn't match the name on your PaySplit account.`;
   if (code.includes("NOT_FOUND")) return `We couldn't find a record for that ${label}. Check the number and try again.`;
   if (code.includes("INVALID") && code.includes("DOC")) return "We couldn't read that document. Upload a clear, uncropped photo of the whole page.";
@@ -104,6 +129,7 @@ function NigeriaForm({ onDone }: { onDone: (summary: string) => void }) {
     onSuccess: () => onDone(method === "bvn" ? "BVN" : "NIN"),
   });
   const friendly = identityErrorMessage(m.error, label);
+  const notFound = m.error instanceof ApiError && m.error.code.toUpperCase().includes("NOT_FOUND");
 
   return (
     <form
@@ -160,6 +186,15 @@ function NigeriaForm({ onDone }: { onDone: (summary: string) => void }) {
         <p id={`${inputId}-help`} className="text-sm text-muted">
           {ID_HELP[method]} {SECURITY_NOTE}
         </p>
+        {notFound && (
+          <SandboxHint
+            method={method}
+            onUse={(id) => {
+              setIdNumber(id);
+              m.reset();
+            }}
+          />
+        )}
         <RateLimitNotice secondsLeft={m.secondsLeft} />
         {!friendly && <FormError error={m.error} />}
       </div>

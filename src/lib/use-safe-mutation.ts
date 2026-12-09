@@ -37,7 +37,8 @@ export function useSafeMutation<TData, TVars>(
     },
     onError: (err, ...rest) => {
       if (err instanceof ApiError && err.isRateLimited) {
-        setLockedUntil(Date.now() + (err.retryAfterSeconds ?? 60) * 1000);
+        // Use the server's Retry-After; without one, assume the standard 3-hour lockout.
+        setLockedUntil(Date.now() + (err.retryAfterSeconds ?? 3 * 60 * 60) * 1000);
       }
       return options.onError?.(err, ...rest);
     },

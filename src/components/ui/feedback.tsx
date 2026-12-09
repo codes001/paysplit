@@ -78,14 +78,16 @@ export function ErrorState({
 /** Shown while an action is rate-limited; counts down to when it unlocks. */
 export function RateLimitNotice({ secondsLeft }: { secondsLeft: number }) {
   if (secondsLeft <= 0) return null;
-  const m = Math.floor(secondsLeft / 60);
+  const h = Math.floor(secondsLeft / 3600);
+  const m = Math.floor((secondsLeft % 3600) / 60);
   const s = String(secondsLeft % 60).padStart(2, "0");
+  const time = h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
   return (
     <div role="status" className="flex items-start gap-2 rounded-[12px] bg-warning-bg px-3.5 py-3 text-sm text-warning">
       <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>
         Too many attempts. For your security, try again in{" "}
-        <span className="font-semibold tabular-nums">{m}:{s}</span>.
+        <span className="font-semibold tabular-nums">{time}</span>.
       </span>
     </div>
   );

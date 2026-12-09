@@ -34,7 +34,7 @@ const CAPITAL = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Field passes id / aria-* down, so these wrappers forward the rest of their props to the control. */
 type Passthrough = Record<string, unknown>;
 
-function CategorySelect({
+export function CategorySelect({
   value,
   onChange,
   categories,
@@ -53,7 +53,7 @@ function CategorySelect({
 }
 
 /** Native select (keyboard + screen-reader friendly); the swatch mirrors the selected colour. */
-function AccentSelect({ value, onChange, ...rest }: { value: AccentColor; onChange: (v: AccentColor) => void } & Passthrough) {
+export function AccentSelect({ value, onChange, ...rest }: { value: AccentColor; onChange: (v: AccentColor) => void } & Passthrough) {
   return (
     <div className="relative">
       <span

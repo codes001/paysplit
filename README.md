@@ -130,6 +130,24 @@ src/
 - **Skip** (or Esc) closes the modal; the URL is updated in place, with no page reload.
 - Responsive: two-column rows stack on phones, the stepper shrinks, and the buttons stay pinned at the bottom while the fields scroll.
 
+## Dashboard
+
+`/dashboard` follows dashboard-1 (with data) and dashboard-2 (new account).
+
+| Section | API |
+|---|---|
+| Greeting, today's date (Lagos time), notification carousel (rotates every 6 s, pauses on hover/focus or reduced motion), Export (CSV statement), Create Wallet | `GET /notifications?limit=3`, `GET /transactions/export`, `POST /wallets` |
+| "Complete Onboarding" banner + checklist card (34% / Signup / KYC / Setup), shown until KYC and setup are both done | `GET /auth/me`, `GET /setup/progress` (`progress.percent`) |
+| Salary account balance (eye hides it), split allocation, total in wallets, expected next split run + fund status | `GET /dashboard/summary`, `GET /salary-account` |
+| Cash-flow chart: wallets above zero, beneficiaries below; hover, focus or ←/→ for a period's tooltip; range picker (last 9 months, this month, last 30 days) | `GET /dashboard/cash-flow?from&to` |
+| Salary partition donut and totals | `GET /dashboard/summary` |
+| Recent activity: All / Wallets / Beneficiaries tabs and search (debounced), 5 rows, "View Full Ledger" | `GET /transactions?type&search&limit=5` |
+| Wallet list with accent colours and category icons | `GET /wallets`, `GET /categories` |
+
+- The profile button opens the **account details card** (account number with copy, account name, bank; Log Out / View Profile); "View Account Details" on the balance card opens the same card. Log Out asks to confirm ("Sign out of Paysplit?").
+- **Response shapes for the dashboard are undocumented**, so `features/dashboard/dashboard-data.ts` reads the likely field names and never throws: anything missing shows as `₦0.0` or `-`, the way the empty-state design does.
+- **Responsive:** the hero stacks (greeting, carousel, buttons); the stat cards go 4 → 2 → 1 columns; the chart, partition, activity and wallets stack below 1280px; the chart scrolls sideways on small phones; the activity table becomes a list under 768px.
+
 ## Money handling
 
 - Every amount is **integer kobo**. User input is parsed as a string straight into kobo (`parseNairaInput`), never through a float, so `"1.15"` is exactly `115`.
@@ -188,12 +206,13 @@ Targeting **WCAG 2.2 AA**:
 ## Testing
 
 ```bash
-npm test        # 72 unit tests
+npm test        # 84 unit tests
 ```
 
 - **Money:** naira parsing and formatting, basis points, the PRD salary example, skip-not-partial, priority ties, over-allocation, payday rollover (short months, leap years, Lagos midnight).
 - **Idempotency:** concurrent duplicates merged into one call, successes replayed, failures (422/429/503) never stored, key reuse rejected, expiry, per-client separation.
 - **KYC state:** resuming from `currentStep`, attempts left, E.164 phone numbers and per-country lengths.
+- **Dashboard data:** summary and cash-flow parsing in several shapes (and junk), axis steps, compact naira, date labels, onboarding percent.
 - **Setup state:** reading `setupChecklist` in either shape (list or map), the resume step, payday ordinals, live naira formatting.
 
 End-to-end checks were run in headless Chrome against a mock of the API, using a fake camera:
@@ -201,6 +220,7 @@ End-to-end checks were run in headless Chrome against a mock of the API, using a
 - a name-mismatch error; three concurrent identical submissions producing **one** upstream call;
 - the backend's `429` (with `Retry-After`) shown with its own message and a matching countdown, with every attempt reaching the backend; resuming after reload; international upload, with a renamed PDF rejected;
 - the setup checklist: validation, all four steps saved, Go Back without duplicates, an unknown account showing the backend's message, the resolved name, an over-salary amount, a percentage rule to a beneficiary (`12.5` sent), resuming at the right step, and Esc to close;
+- the dashboard with data and empty: hiding the balance, activity tabs and search, CSV export, chart keyboard navigation and range change, notifications from the carousel, creating a wallet, and the onboarding checklist links;
 - every page checked for horizontal overflow at 320, 375, 768, 1024, 1280 and 1440 px.
 
 ---
@@ -226,6 +246,7 @@ Design decisions where the build differs from the Figma file:
 - **Logo:** vector-traced from the Figma export so it stays sharp at every size and can render in brand blue (nav) or black (modals). The favicon (`favicon.ico` 16/32/48, `icon.svg`), Apple touch icon and web-manifest icons are generated from the same vector.
 - **Loading:** a branded loader (the logo inside a rotating ring) shows while pages load, during sign-in and sign-out, and while a selfie is checked; inline lists use skeletons. It's announced to screen readers and stops spinning when reduced motion is on.
 - **Setup modal copy:** the frames say "Complete 5 steps" (there are 4), "Lunch Dashboard" and "Fix Amount"; the build says "4 steps", "Launch Dashboard" and "Fixed Amount". Step 2's stepper reads "Savings Vault" in one frame and "Savings Pocket" in the others; the build uses "Savings Pocket".
+- **Dashboard:** the chart's axis labels are computed from the data (round steps such as ₦200k) rather than the placeholder ₦65/₦45/₦25. The activity table's checkbox column isn't included, as the design gives it no action. The onboarding banner's text changes to "Add your salary source…" once KYC is done.
 - **Screens not in Figma** — set password, notifications drawer, idle-timeout warning, rate-limit notice, camera fallback, and loading/error states — reuse existing Figma patterns (auth modal, transaction details drawer).
 - **KYC:** the active step uses an accessible blue (the Figma blue fails contrast on the light panel); on phones the stepper sits in a row above the form, and the BVN/NIN switch shows short labels.
 - **Responsive:** Figma is designed at 1440 px. From 1280 px up the layout follows it exactly; below that, content stacks, and the nav collapses into a menu.

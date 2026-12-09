@@ -2,18 +2,18 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
-import { DropdownMenu } from "radix-ui";
-import { Bell, Copy, LogOut, Menu, Search, Settings, User as UserIcon, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Dialog, Popover } from "radix-ui";
+import { Bell, Menu, Search, User as UserIcon, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { BrandLoader } from "@/components/brand/brand-loader";
 import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
 import { auth } from "@/lib/api/endpoints";
 import { cn } from "@/lib/cn";
 import { useMe, useSalaryAccount, useUnreadCount } from "@/lib/queries";
+import { OPEN_NOTIFICATIONS, OPEN_PROFILE } from "@/features/dashboard/events";
 import { NotificationsPanel } from "./notifications-panel";
 
 const LINKS = [
@@ -106,6 +106,11 @@ export function TopNav() {
 function NotificationsButton() {
   const { data: unread = 0 } = useUnreadCount();
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_NOTIFICATIONS, show);
+    return () => window.removeEventListener(OPEN_NOTIFICATIONS, show);
+  }, []);
   return (
     <>
       <button
@@ -128,12 +133,21 @@ function NotificationsButton() {
 function ProfileMenu() {
   const { data } = useMe();
   const { data: account } = useSalaryAccount();
+  const [open, setOpen] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const router = useRouter();
   const qc = useQueryClient();
   const user = data?.user;
+  const fullName = user ? `${user.firstName} ${user.lastName}` : "";
   const initials = user ? `${user.firstName?.[0] ?? ""}${user.lastName?.[0] ?? ""}` : "";
+
+  // "View Account Details" on the dashboard opens this panel.
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_PROFILE, show);
+    return () => window.removeEventListener(OPEN_PROFILE, show);
+  }, []);
 
   const signOut = async () => {
     setSigningOut(true);
@@ -146,93 +160,146 @@ function ProfileMenu() {
     router.replace("/?auth=login");
   };
 
+  const avatar = (size: string, text: string) =>
+    user?.profileImageUrl ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img src={user.profileImageUrl} alt="" className={cn(size, "rounded-full object-cover")} />
+    ) : (
+      <span className={cn(size, text, "grid place-items-center rounded-full bg-brand-100 font-semibold text-brand-800")} aria-hidden>
+        {initials || <UserIcon className="size-1/2" />}
+      </span>
+    );
+
   return (
     <>
-      <DropdownMenu.Root>
-        <DropdownMenu.Trigger
+      <Popover.Root open={open} onOpenChange={setOpen}>
+        <Popover.Trigger
           className="flex h-10 items-center gap-2 rounded-[12px] border border-hairline px-2 hover:bg-gray-50 sm:px-3"
-          aria-label="Account menu"
+          aria-label="Account details"
         >
-          {user?.profileImageUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={user.profileImageUrl} alt="" className="size-[23px] rounded-full object-cover" />
-          ) : (
-            <span className="grid size-[23px] place-items-center rounded-full bg-brand-100 text-[10px] font-semibold text-brand-800" aria-hidden>
-              {initials || <UserIcon className="size-3" />}
-            </span>
-          )}
+          {avatar("size-[23px]", "text-[10px]")}
           <span className="hidden text-sm text-ink sm:inline">{user?.firstName ?? "Account"}</span>
-        </DropdownMenu.Trigger>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content
+        </Popover.Trigger>
+        <Popover.Portal>
+          <Popover.Content
             align="end"
-            sideOffset={8}
-            className="z-50 w-[300px] rounded-[16px] border border-gray-100 bg-white p-4 shadow-[var(--shadow-xl)]"
+            sideOffset={10}
+            collisionPadding={12}
+            aria-label="Account details"
+            className="z-50 w-[min(400px,calc(100vw-24px))] rounded-[24px] bg-white shadow-[0_20px_40px_rgba(16,24,40,0.12)] focus:outline-none"
           >
-            <div className="mb-3">
-              <p className="font-medium text-ink">
-                {user ? `${user.firstName} ${user.lastName}` : "—"}
-              </p>
-              {user?.tier !== undefined && <p className="text-xs text-muted">Tier {user.tier}</p>}
-            </div>
-            {account?.status === "active" && account.accountNumber && (
-              <div className="mb-3 rounded-[12px] bg-gray-50 p-3 text-sm">
-                <p className="text-xs text-muted">Account number</p>
-                <div className="flex items-center justify-between">
-                  <span className="text-xl font-medium tracking-wide">{account.accountNumber}</span>
-                  <DropdownMenu.Item
-                    className="grid size-8 place-items-center rounded-md hover:bg-white data-[highlighted]:bg-white data-[highlighted]:outline-2 data-[highlighted]:outline-brand-700"
-                    onSelect={(e) => {
-                      e.preventDefault();
-                      navigator.clipboard.writeText(account.accountNumber!).then(() => toast.success("Account number copied"));
-                    }}
-                    aria-label="Copy account number"
-                  >
-                    <Copy className="size-4" aria-hidden />
-                  </DropdownMenu.Item>
-                </div>
-                <p className="mt-2 text-xs text-muted">Account name</p>
-                <p>{account.accountName}</p>
-                <p className="mt-2 text-xs text-muted">Bank</p>
-                <p>{account.bankName}</p>
+            <div className="flex items-center gap-4 border-b border-[#e9e9e9] px-6 py-5">
+              {avatar("size-10", "text-sm")}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-lg font-semibold text-black">{fullName || "—"}</p>
+                <p className="text-sm text-gray-500">Tier {user?.tier ?? 1}</p>
               </div>
-            )}
-            <div className="flex gap-2">
-              <DropdownMenu.Item asChild onSelect={() => setConfirmOut(true)}>
-                <Button variant="secondary" size="sm" className="flex-1 data-[highlighted]:ring-2 data-[highlighted]:ring-brand-700">
-                  <LogOut className="size-4" aria-hidden /> Log out
-                </Button>
-              </DropdownMenu.Item>
-              <DropdownMenu.Item asChild>
-                <Button asChild size="sm" className="flex-1 data-[highlighted]:ring-2 data-[highlighted]:ring-brand-800">
-                  <Link href="/settings">
-                    <Settings className="size-4" aria-hidden /> View profile
-                  </Link>
-                </Button>
-              </DropdownMenu.Item>
+              <Popover.Close className="grid size-9 place-items-center rounded-lg text-[#5f6b7a] hover:bg-gray-50" aria-label="Close">
+                <X className="size-5" aria-hidden />
+              </Popover.Close>
             </div>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+            <div className="border-b border-[#e9e9e9] px-6 py-5">
+              {account?.status === "active" && account.accountNumber ? (
+                <dl className="flex flex-col gap-3">
+                  <div>
+                    <div className="flex items-start justify-between">
+                      <dt className="text-sm text-gray-500">Account Number:</dt>
+                      <button
+                        type="button"
+                        onClick={() => navigator.clipboard.writeText(account.accountNumber!).then(() => toast.success("Account number copied"))}
+                        className="grid size-8 place-items-center rounded-md hover:bg-gray-50"
+                        aria-label="Copy account number"
+                      >
+                        <CopyIcon />
+                      </button>
+                    </div>
+                    <dd className="text-[28px] leading-tight text-black tabular-nums">{account.accountNumber}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-sm text-gray-500">Account Name:</dt>
+                    <dd className="text-base text-black">{account.accountName ?? fullName}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-sm text-gray-500">Bank Name:</dt>
+                    <dd className="text-base text-black">{account.bankName ?? "—"}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <div>
+                  <p className="text-sm text-gray-500">Account Number:</p>
+                  <p className="mt-1 text-base text-black">
+                    {account?.status === "pending"
+                      ? "Your dedicated account is being created. It will show here shortly."
+                      : account?.status === "failed"
+                        ? "We couldn't create your account yet. Our team has been notified."
+                        : "Complete KYC to get your dedicated salary account number."}
+                  </p>
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-3 px-6 py-5">
+              <Button
+                variant="secondary"
+                size="lg"
+                className="font-normal"
+                onClick={() => {
+                  setOpen(false);
+                  setConfirmOut(true);
+                }}
+              >
+                Log Out
+              </Button>
+              <Button asChild size="lg" className="font-normal">
+                <Link href="/settings" onClick={() => setOpen(false)}>
+                  View Profile
+                </Link>
+              </Button>
+            </div>
+          </Popover.Content>
+        </Popover.Portal>
+      </Popover.Root>
 
       {signingOut && <BrandLoader variant="overlay" label="Signing you out" />}
-      <Modal
-        open={confirmOut && !signingOut}
-        onOpenChange={setConfirmOut}
-        title="Sign out of PaySplit?"
-        description="If you sign out, you'll need to sign in again to access your account."
-        align="start"
-        className="max-w-[400px]"
-      >
-        <div className="flex gap-3">
-          <Button variant="secondary" className="flex-1" onClick={() => setConfirmOut(false)}>
-            Cancel
-          </Button>
-          <Button className="flex-1" loading={signingOut} onClick={signOut}>
-            Sign out
-          </Button>
-        </div>
-      </Modal>
+      <SignOutDialog open={confirmOut && !signingOut} onOpenChange={setConfirmOut} onConfirm={signOut} busy={signingOut} />
     </>
+  );
+}
+
+/** "Sign out of Paysplit?" (design: signout-modal-on-dashboard). */
+function SignOutDialog({ open, onOpenChange, onConfirm, busy }: { open: boolean; onOpenChange: (o: boolean) => void; onConfirm: () => void; busy: boolean }) {
+  return (
+    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 rounded-[24px] bg-white shadow-[0_20px_40px_rgba(16,24,40,0.12)] focus:outline-none">
+          <div className="border-b border-[#e9e9e9] px-6 pt-6 pb-5">
+            <Dialog.Title className="font-display text-lg font-semibold text-[#101828]">Sign out of Paysplit?</Dialog.Title>
+            <Dialog.Description className="mt-1 font-display text-[15px] leading-6 text-[#475467]">
+              If you sign out, you&apos;ll need to sign in again to access your account.
+            </Dialog.Description>
+          </div>
+          <div className="grid grid-cols-2 gap-3 px-6 py-6">
+            <Dialog.Close asChild>
+              <Button variant="secondary" size="lg" className="font-normal">
+                Cancel
+              </Button>
+            </Dialog.Close>
+            <Button size="lg" className="font-normal" loading={busy} onClick={onConfirm}>
+              Sign out
+            </Button>
+          </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+/** Two overlapping rounded squares, filled green (design's copy icon). */
+function CopyIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" aria-hidden>
+      <rect x="8" y="2" width="14" height="14" rx="4" fill="#0f9523" />
+      <rect x="2" y="8" width="14" height="14" rx="4" fill="#0f9523" stroke="#fff" strokeWidth="1.5" />
+    </svg>
   );
 }

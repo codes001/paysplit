@@ -52,7 +52,9 @@ export type KycCountry = {
   name: string;
   dialCode: string;
   currency: string;
-  idMethods?: string[];
+  /** Confirmed against the live API */
+  region: "nigeria" | "international";
+  methods: (IdentityMethod | DocumentType)[];
 };
 
 export type KycStepStatus = "not_started" | "in_progress" | "pending" | "pending_review" | "approved" | "rejected" | "action_required" | "failed";

@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Star } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { LogoMark } from "@/components/brand/logo";
@@ -13,18 +13,8 @@ import type { AuthResult } from "@/lib/api/types";
 import { qk } from "@/lib/queries";
 import { safeNext } from "@/lib/validation";
 import { CodeForm, ForgotForm, LoginForm, PasswordForm, SignupForm } from "./auth-forms";
+import { AUTH_STEPS, replaceAuth, type AuthStep } from "./auth-url";
 
-export type AuthStep =
-  | "login"
-  | "signup"
-  | "verify"
-  | "password"
-  | "welcome"
-  | "forgot"
-  | "reset-code"
-  | "reset-password";
-
-const STEPS: AuthStep[] = ["login", "signup", "verify", "password", "welcome", "forgot", "reset-code", "reset-password"];
 
 /**
  * All auth modals live over the landing page, driven by ?auth=<step> so the
@@ -33,24 +23,16 @@ const STEPS: AuthStep[] = ["login", "signup", "verify", "password", "welcome", "
 export function AuthFlow() {
   const params = useSearchParams();
   const router = useRouter();
-  const pathname = usePathname();
   const qc = useQueryClient();
   const raw = params.get("auth") as AuthStep | null;
-  const step = raw && STEPS.includes(raw) ? raw : null;
+  const step = raw && AUTH_STEPS.includes(raw) ? raw : null;
   const next = safeNext(params.get("next"));
 
   const [email, setEmail] = useState("");
   const [firstName, setFirstName] = useState("");
 
-  const go = (s: AuthStep | null) => {
-    const sp = new URLSearchParams(params);
-    if (s) sp.set("auth", s);
-    else {
-      sp.delete("auth");
-      sp.delete("next");
-    }
-    router.replace(`${pathname}${sp.size ? `?${sp}` : ""}`, { scroll: false });
-  };
+  // Step changes update the URL in place (no server round trip).
+  const go = replaceAuth;
 
   // Steps that need an email we no longer have (e.g. after a refresh) fall back.
   const effective: AuthStep | null =

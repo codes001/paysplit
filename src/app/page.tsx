@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
 import { Logo } from "@/components/brand/logo";
 import { AuthFlow } from "@/features/auth/auth-flow";
+import { AuthLink } from "@/features/auth/auth-link";
 import { HeroMockup } from "@/features/auth/hero-mockup";
 import { StoreBadges } from "@/features/auth/store-badges";
 import "@fontsource/arimo/400.css";
@@ -38,12 +38,12 @@ export default function Home() {
           </ul>
         </nav>
         <div className="flex items-center justify-end gap-2 md:w-[240px] md:justify-between">
-          <Link href="/?auth=login" scroll={false} className="flex h-12 items-center gap-2 rounded-[12px] px-4 text-sm hover:bg-white/10 md:h-[60px]">
+          <AuthLink step="login" className="flex h-12 items-center gap-2 rounded-[12px] px-4 text-sm hover:bg-white/10 md:h-[60px]">
             Login <ArrowRight className="size-4" aria-hidden />
-          </Link>
-          <Link href="/?auth=signup" scroll={false} className="flex h-12 items-center gap-2 rounded-[12px] bg-brand-650 px-4 text-[13.85px] leading-[1.3] hover:bg-brand-700 md:h-[60px]">
+          </AuthLink>
+          <AuthLink step="signup" className="flex h-12 items-center gap-2 rounded-[12px] bg-brand-650 px-4 text-[13.85px] leading-[1.3] hover:bg-brand-700 md:h-[60px]">
             Get Started <ArrowRight className="size-4" aria-hidden />
-          </Link>
+          </AuthLink>
         </div>
       </header>
 

@@ -56,8 +56,8 @@ export function LoginForm({
       <Field label="Password" error={errors.password?.message}>
         <PasswordInput fieldSize="lg" autoComplete="current-password" placeholder="••••••" {...form.register("password")} />
       </Field>
-      <div className="flex items-center justify-between gap-3">
-        <Checkbox label="Remember for 30 days" {...form.register("rememberMe")} />
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <Checkbox label="Remember for 30 days" className="whitespace-nowrap" {...form.register("rememberMe")} />
         <Button type="button" variant="link" size="sm" onClick={onForgot}>
           Forgot password
         </Button>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
+import { ChevronDown, Eye, EyeOff } from "lucide-react";
 import {
   cloneElement,
   forwardRef,
@@ -113,18 +113,12 @@ PasswordInput.displayName = "PasswordInput";
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement> & Size>(
   ({ className, fieldSize = "md", children, ...props }, ref) => (
-    <select
-      ref={ref}
-      className={cn(
-        control,
-        height(fieldSize),
-        "appearance-none bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2220%22 height=%2220%22 fill=%22none%22 stroke=%22%23475467%22 stroke-width=%221.5%22><path d=%22m5 8 5 5 5-5%22/></svg>')] bg-[right_12px_center] bg-no-repeat pr-10",
-        className,
-      )}
-      {...props}
-    >
-      {children}
-    </select>
+    <div className="relative">
+      <select ref={ref} className={cn(control, height(fieldSize), "appearance-none pr-12", className)} {...props}>
+        {children}
+      </select>
+      <ChevronDown className="pointer-events-none absolute right-4 top-1/2 size-5 -translate-y-1/2 text-gray-800" aria-hidden />
+    </div>
   ),
 );
 Select.displayName = "Select";

@@ -75,9 +75,25 @@ export function ErrorState({
   );
 }
 
-/** Inline banner for form-level errors */
+/** Shown while an action is rate-limited; counts down to when it unlocks. */
+export function RateLimitNotice({ secondsLeft }: { secondsLeft: number }) {
+  if (secondsLeft <= 0) return null;
+  const m = Math.floor(secondsLeft / 60);
+  const s = String(secondsLeft % 60).padStart(2, "0");
+  return (
+    <div role="status" className="flex items-start gap-2 rounded-[12px] bg-warning-bg px-3.5 py-3 text-sm text-warning">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <span>
+        Too many attempts. For your security, try again in{" "}
+        <span className="font-semibold tabular-nums">{m}:{s}</span>.
+      </span>
+    </div>
+  );
+}
+
+/** Inline banner for form-level errors. Rate-limit errors are shown by RateLimitNotice instead. */
 export function FormError({ error }: { error: unknown }) {
-  if (!error) return null;
+  if (!error || (error instanceof ApiError && error.isRateLimited)) return null;
   const message = error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
   return (
     <div role="alert" className="flex items-start gap-2 rounded-[12px] bg-danger-bg px-3.5 py-3 text-sm text-danger">

@@ -26,6 +26,9 @@ export class ApiError extends Error {
   get isNetwork() {
     return this.status === 0 || this.status === 502 || this.status === 504;
   }
+  get isRateLimited() {
+    return this.status === 429;
+  }
   get isUnauthorized() {
     return this.status === 401;
   }
@@ -94,6 +97,8 @@ export type RequestOptions = {
   query?: Query;
   body?: unknown;
   signal?: AbortSignal;
+  /** Sent as Idempotency-Key so the BFF runs duplicate submissions only once. */
+  idempotencyKey?: string;
 };
 
 export function buildPath(path: string, query?: Query): string {
@@ -106,7 +111,7 @@ export function buildPath(path: string, query?: Query): string {
 }
 
 export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T> {
-  const { method = "GET", query, body, signal } = opts;
+  const { method = "GET", query, body, signal, idempotencyKey } = opts;
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
 
   let res: Response;
@@ -115,7 +120,11 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
       method,
       signal,
       credentials: "same-origin",
-      headers: body && !isForm ? { "content-type": "application/json", accept: "application/json" } : { accept: "application/json" },
+      headers: {
+        accept: "application/json",
+        ...(body && !isForm ? { "content-type": "application/json" } : {}),
+        ...(idempotencyKey ? { "idempotency-key": idempotencyKey } : {}),
+      },
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
   } catch (err) {

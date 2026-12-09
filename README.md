@@ -7,27 +7,10 @@ This repository is the **web frontend** for the Talent Nation Frontend Engineer 
 **Live:** https://paysplit-beta.vercel.app
 
 - [Tool choices and why](docs/TOOL_CHOICES.md) (required writeup)
-- [Architecture](#architecture) · [Money handling](#money-handling) · [Security](#security) · [Accessibility](#accessibility) · [API and design notes](#api-and-design-notes)
+- [Architecture](#architecture) · [KYC flow](#kyc-flow) · [Money handling](#money-handling) · [Security](#security) · [Accessibility](#accessibility) · [Testing](#testing) · [API and design notes](#api-and-design-notes)
 
 ---
 
-## Status
-
-| Area | State |
-|---|---|
-| Landing page (Figma "Landing Page") | Done |
-| Sign up → email code → set password → welcome | Done |
-| Log in, "remember for 30 days", forgot / reset password | Done |
-| App shell: top nav, profile menu, sign-out confirm, notifications drawer | Done |
-| KYC: profile, Nigeria (BVN/NIN) or international (document), liveness selfie | In progress |
-| Setup checklist: income, first wallet, first beneficiary, first rule | Planned |
-| Dashboard: balances, next split, cash-flow chart, recent activity | Planned |
-| Split rules: builder with live over-allocation check, Run Now, run history | Planned |
-| Destinations: wallets and beneficiaries, detail pages, move money | Planned |
-| Transactions: filters, detail drawer, receipts, CSV and PDF statements | Planned |
-| Profile and settings | Planned |
-
----
 
 ## Getting started
 
@@ -74,11 +57,13 @@ Browser ──► Next.js (Vercel) ──────────────►
 ```
 
 - **Next.js 16 App Router.** Pages are client-rendered against the API; the server's job is the BFF proxy and the route guard.
-- **Backend-for-frontend proxy** (`src/app/api/ps/[...path]/route.ts`). The browser never talks to the API directly and never sees a token. The proxy:
-  - attaches the bearer token from an **httpOnly, SameSite=Lax** cookie;
-  - captures tokens from login, email verification and password responses into cookies, and strips them from the body;
-  - rejects cross-origin writes (CSRF) and blocks `admin/*` routes the customer app never needs;
-  - times out after 20 s and turns network failures into clear `502`/`504` errors.
+- **Backend-for-frontend proxy** (`src/app/api/ps/[...path]/route.ts`). The browser never talks to the API directly and never sees a token. Every request goes through one pipeline:
+  1. block `admin/*` routes and unknown methods; reject cross-origin writes (CSRF);
+  2. cap request bodies at 5 MB;
+  3. **rate limit** per client and per action (see [Security](#security));
+  4. **idempotency**: duplicate writes with the same `Idempotency-Key` reach the API once;
+  5. attach the bearer token from an **httpOnly, SameSite=Lax** cookie and forward, with a 20 s timeout;
+  6. move tokens from login / email-verification / password responses into cookies and strip them from the body.
 - **Route guard** (`src/proxy.ts`, Next 16's replacement for middleware) redirects signed-out visitors to the login modal and keeps the page they wanted in `?next=`, validated against open redirects.
 - **Server state** lives in TanStack Query with central query keys (`src/lib/queries.ts`). Queries retry only network and 5xx failures; **mutations never auto-retry**, because sending money twice is worse than failing once. A 401 on any authenticated call ends the session everywhere.
 - **Forms** use React Hook Form with Zod schemas.
@@ -101,11 +86,29 @@ src/
     api/                     Typed client, endpoints, response types
     money.ts allocation.ts   Kobo maths and split preview (unit-tested)
     dates.ts validation.ts   Lagos-time dates, shared Zod rules
-  server/session.ts          Cookie handling (server-only)
+  server/                    Server-only: session cookies, rate limiter, idempotency store
   proxy.ts                   Route guard
 ```
 
 ---
+
+## KYC flow
+
+`/kyc` follows the Figma frames in order: **Profile Basics → Identity Verification → Biometrics Liveness → Identity Approved**.
+
+| Step | Design | API |
+|---|---|---|
+| Profile Basics: country + mobile number (sent as E.164, e.g. `+2348034567890`) | kyc-1 | `PUT /kyc/profile` |
+| Identity, Nigeria: BVN or NIN (11 digits) | kyc-2 | `POST /kyc/identity/nigeria` |
+| Identity, International: passport or driver's licence image (PNG/JPG ≤ 2 MB) | kyc-4 | `POST /kyc/identity/international` (multipart) |
+| Liveness: live camera, "Take shot" captures a selfie | kyc-3 | `POST /kyc/liveness` (multipart) |
+| Identity Approved, then on to the setup checklist | modal on kyc-3 | — |
+
+- **Resumes where the user left off**, using `currentStep` from `GET /kyc/status`; "Previous" steps back and "Skip step" returns to the dashboard.
+- The region (Nigeria vs International) defaults from the country in step 1.
+- **Liveness** shows the camera inside the oval over a blurred copy of the feed, captures a centred square frame, and re-encodes it as JPEG until it is under 2 MB. If there is no camera or access is denied, the user can upload a photo instead. The camera is released when the step closes.
+- **Uploads** are checked in the browser before sending: size, type, and the file's magic bytes (a renamed PDF is rejected).
+- Provider errors are turned into specific messages (name mismatch, ID not found, no face, not live, face mismatch, provider unavailable, daily attempt limit).
 
 ## Money handling
 
@@ -119,12 +122,33 @@ src/
 
 ## Security
 
-- Tokens are held only in httpOnly cookies set by the BFF; client JavaScript can't read them, which limits the damage of any XSS.
-- The API base URL is server-only, and secrets are kept out of the repo (see above).
-- Same-origin checks on every write, and `admin/*` routes are blocked at the proxy.
-- Security headers: `X-Frame-Options: DENY`, `nosniff`, a strict `Referrer-Policy`, HSTS, and a `Permissions-Policy` that allows only the camera, for the liveness selfie.
-- User content is rendered through React, never as raw HTML.
-- Account numbers, BVN and NIN are masked in the UI.
+**Sessions and tokens**
+- Tokens live only in **httpOnly, Secure, SameSite=Lax** cookies set by the BFF; client JavaScript can never read them.
+- "Remember for 30 days" sets a 30-day cookie; otherwise the session ends with the browser.
+- **Idle timeout:** after 14 minutes without activity a warning appears; at 15 minutes the user is signed out. Activity in any tab counts.
+- A 401 on any authenticated call clears the cookie and returns the user to the login modal.
+
+**Rate limiting (5 attempts per action)**
+- Sensitive actions allow **5 attempts per 15 minutes**: login, sign-up, email code, resend, set/reset/change password, KYC profile, identity, liveness, salary-account identity, Run Now and moving money. The 6th attempt gets `429` with `Retry-After`.
+- Counted per client (hashed session, or IP when signed out). Login, sign-up and the reset flow are **also counted per email address**, so rotating IPs can't brute-force one account.
+- Successful logins and code checks reset their counter. Both KYC identity routes share one counter.
+- Other writes are limited to 60/min and reads to 300/min, so a runaway loop can't flood the API.
+- The UI shows a **live countdown** and disables the submit button until the lock lifts.
+- Limits are held in memory per server instance: exact on one instance, best-effort across many. A shared store (e.g. Upstash Redis) is the production upgrade. The API also enforces its own limits, such as a daily BVN/NIN cap.
+
+**Idempotency**
+- Every write sends an `Idempotency-Key` (a UUID per user intent). Retrying the same input reuses the key; changing it or succeeding starts a new one.
+- The BFF runs each key **once**. Concurrent duplicates wait for the first request and get its response; later duplicates within 10 minutes are replayed (`idempotent-replayed: true`). Reusing a key for a different request is rejected. 5xx results aren't stored, so a real failure can be retried.
+- On the client, a second submit while one is in flight is ignored, and mutations never auto-retry.
+
+**Browser hardening**
+- **Content-Security-Policy:** `default-src 'self'`, `connect-src 'self'` (the browser only talks to our origin), `object-src 'none'`, `frame-ancestors 'none'`, `base-uri` and `form-action 'self'`. Scripts allow `'unsafe-inline'` because nonce-based CSP is incompatible with Next's Partial Prerendering (`cacheComponents`).
+- `X-Frame-Options: DENY`, `nosniff`, a strict `Referrer-Policy`, HSTS, `Cross-Origin-Opener-Policy: same-origin`, and a `Permissions-Policy` allowing only the camera.
+
+**Data handling**
+- Cross-origin writes are rejected (Origin check), `admin/*` is blocked, and request bodies are capped at 5 MB.
+- The API URL is server-only; secrets stay in an ignored `.env`, and a pre-commit hook blocks committing one.
+- BVN/NIN inputs have autocomplete off, account numbers are masked, user content is rendered through React (never raw HTML), and nothing sensitive is logged.
 
 ---
 
@@ -144,9 +168,19 @@ Targeting **WCAG 2.2 AA**:
 
 ## Testing
 
-Vitest unit tests cover the money-critical code: naira parsing and formatting, basis points, the PRD salary example (₦600,000 with tithe, family transfers and savings), skip-not-partial behaviour, priority ties, over-allocation detection and payday rollover across months, leap years and Lagos midnight.
+```bash
+npm test        # 54 unit tests
+```
 
-The auth flow and BFF were also exercised end to end in a headless browser against a mock API: sign-up through welcome, wrong password, wrong code, cookie handling, CSRF rejection, admin blocking and CSV pass-through.
+- **Money:** naira parsing and formatting, basis points, the PRD salary example, skip-not-partial, priority ties, over-allocation, payday rollover (short months, leap years, Lagos midnight).
+- **Security:** the 5-attempt limit and its countdown, per-client and per-action separation, reset on success, the shared KYC counter; idempotency for concurrent duplicates, key reuse, 5xx retry and expiry.
+- **KYC state:** resuming from `currentStep`, attempts left, E.164 phone numbers and per-country lengths.
+
+End-to-end checks were run in headless Chrome against a mock of the API, using a fake camera:
+- sign-up through the welcome modal; KYC profile → BVN → liveness → approved;
+- a name-mismatch error; three concurrent identical submissions producing **one** upstream call;
+- the 6th attempt blocked with a countdown; resuming after reload; international upload, with a renamed PDF rejected;
+- every page checked for horizontal overflow at 320, 375, 768, 1024, 1280 and 1440 px.
 
 ---
 
@@ -169,5 +203,6 @@ Design decisions where the build differs from the Figma file:
 
 - **Contrast:** the Figma primary blue `#33A7F5` with white text is about 2.6:1, below AA. Buttons use `#2378B0` (same hue, 4.8:1) and text links use `#1F6493` (6.4:1).
 - **Logo:** vector-traced from the Figma export so it stays sharp at every size and can render in brand blue (nav) or black (modals).
-- **Screens not in Figma** — set password, notifications drawer, Run Now confirmation, and loading/error states — reuse existing Figma patterns (auth modal, transaction details drawer).
+- **Screens not in Figma** — set password, notifications drawer, idle-timeout warning, rate-limit notice, camera fallback, and loading/error states — reuse existing Figma patterns (auth modal, transaction details drawer).
+- **KYC:** the active step uses an accessible blue (the Figma blue fails contrast on the light panel); on phones the stepper sits in a row above the form, and the BVN/NIN switch shows short labels.
 - **Responsive:** Figma is designed at 1440 px. From 1280 px up the layout follows it exactly; below that, content stacks, and the nav collapses into a menu.

@@ -24,8 +24,8 @@ export function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOp
   });
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["notifications"] });
-  const readOne = useMutation({ mutationFn: notifications.read, onSuccess: invalidate });
-  const readAll = useMutation({ mutationFn: notifications.readAll, onSuccess: invalidate });
+  const readOne = useMutation({ mutationFn: (id: string) => notifications.read(id), onSuccess: invalidate });
+  const readAll = useMutation({ mutationFn: () => notifications.readAll(), onSuccess: invalidate });
 
   const items = query.data?.pages.flatMap((p) => p.items) ?? [];
   const unread = query.data?.pages[0]?.unreadCount ?? 0;

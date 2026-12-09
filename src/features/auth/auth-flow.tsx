@@ -1,10 +1,11 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Star } from "lucide-react";
+import { Star } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
+import { CelebrationBadge } from "@/components/brand/celebration-badge";
 import { LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -52,7 +53,7 @@ export function AuthFlow() {
 
   return (
     <>
-      <Modal open={effective === "login"} onOpenChange={(o) => !o && close()} icon={icon} title="Welcome back!" description="Please enter your details, to log in to your account">
+      <Modal open={effective === "login"} onOpenChange={(o) => !o && close()} icon={icon} title="Welcome back!" description={params.get("reason") === "idle" ? "You were signed out after 15 minutes of inactivity. Please log in again." : "Please enter your details, to log in to your account"}>
         <LoginForm
           onSuccess={onAuthed}
           onForgot={() => go("forgot")}
@@ -80,8 +81,8 @@ export function AuthFlow() {
         <CodeForm
           email={email}
           submitLabel="Verify email"
-          verify={(code) => auth.verifyEmail({ email, code })}
-          resend={() => auth.resendEmail(email)}
+          verify={(code, key) => auth.verifyEmail({ email, code }, key)}
+          resend={(key) => auth.resendEmail(email, key)}
           onSuccess={() => go("password")}
         />
         <Button variant="link" size="sm" className="mx-auto mt-3 flex" onClick={() => go("signup")}>
@@ -93,7 +94,7 @@ export function AuthFlow() {
       <Modal open={effective === "password"} onOpenChange={() => {}} dismissible={false} icon={icon} title="Create your password" description="Your email is verified. Choose a strong password to secure your account.">
         <PasswordForm
           submitLabel="Create account"
-          submit={auth.setPassword}
+          submit={(v, key) => auth.setPassword(v, key)}
           onSuccess={(r) => {
             const res = r as AuthResult;
             qc.setQueryData(qk.me, res);
@@ -103,7 +104,7 @@ export function AuthFlow() {
         />
       </Modal>
 
-      <Modal open={effective === "welcome"} onOpenChange={(o) => !o && router.replace("/dashboard")} title={`Welcome to PaySplit${firstName ? `, ${firstName}` : ""}`} description="Your account and security credentials are confirmed. Let's personalise your profile and set up your salary partitions in under 3 minutes." className="max-w-[803px]" icon={<WelcomeBadge />}>
+      <Modal open={effective === "welcome"} onOpenChange={(o) => !o && router.replace("/dashboard")} title={`Welcome to PaySplit${firstName ? `, ${firstName}` : ""}`} description="Your account and security credentials are confirmed. Let's personalise your profile and set up your salary partitions in under 3 minutes." className="max-w-[803px]" icon={<CelebrationBadge />}>
         <div className="grid gap-4 sm:grid-cols-2">
           <StepCard step={1} title="Profile & Identity Verification" text="Biometric liveness" />
           <StepCard step={2} title="Setup Checklist" text="Income, wallets & rules" />
@@ -132,8 +133,8 @@ export function AuthFlow() {
         <CodeForm
           email={email}
           submitLabel="Continue"
-          verify={(code) => auth.verifyResetCode({ email, code })}
-          resend={() => auth.forgot(email)}
+          verify={(code, key) => auth.verifyResetCode({ email, code }, key)}
+          resend={(key) => auth.forgot(email, key)}
           onSuccess={() => go("reset-password")}
         />
       </Modal>
@@ -141,7 +142,7 @@ export function AuthFlow() {
       <Modal open={effective === "reset-password"} onOpenChange={(o) => !o && close()} icon={icon} title="Set a new password" description="Choose a new password for your account.">
         <PasswordForm
           submitLabel="Reset password"
-          submit={(v) => auth.reset({ email, newPassword: v.password })}
+          submit={(v, key) => auth.reset({ email, newPassword: v.password }, key)}
           onSuccess={() => {
             toast.success("Password reset. Please log in with your new password.");
             go("login");
@@ -152,16 +153,6 @@ export function AuthFlow() {
   );
 }
 
-function WelcomeBadge() {
-  return (
-    <div className="relative grid h-40 w-full place-items-center overflow-hidden" aria-hidden>
-      <div className="absolute size-[420px] rounded-full bg-[repeating-conic-gradient(from_0deg,#f5f5f5_0deg_12deg,transparent_12deg_26deg)] [mask-image:radial-gradient(circle,black_30%,transparent_70%)]" />
-      <div className="relative grid size-[120px] place-items-center rounded-full bg-gradient-to-b from-black to-brand-500">
-        <Check className="size-14 text-white" strokeWidth={3.5} />
-      </div>
-    </div>
-  );
-}
 
 function StepCard({ step, title, text }: { step: number; title: string; text: string }) {
   return (

@@ -25,7 +25,9 @@ const LINKS = [
 export function TopNav() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  // KYC lives under Dashboard in the design's breadcrumb ("Dashboard / Onboarding").
+  const isActive = (href: string) =>
+    pathname === href || pathname.startsWith(`${href}/`) || (href === "/dashboard" && pathname.startsWith("/kyc"));
 
   return (
     <header className="sticky top-0 z-40 border-b border-hairline bg-white">
@@ -34,7 +36,7 @@ export function TopNav() {
           <Logo />
         </Link>
 
-        <nav aria-label="Primary" className="hidden h-full md:block">
+        <nav aria-label="Primary" className="hidden h-full lg:block">
           <ul className="flex h-full items-end">
             {LINKS.map((l) => (
               <li key={l.href} className="h-full">
@@ -64,7 +66,7 @@ export function TopNav() {
           <NotificationsButton />
           <ProfileMenu />
           <button
-            className="grid size-10 place-items-center rounded-[12px] border border-hairline md:hidden"
+            className="grid size-10 place-items-center rounded-[12px] border border-hairline lg:hidden"
             aria-label={mobileOpen ? "Close menu" : "Open menu"}
             aria-expanded={mobileOpen}
             aria-controls="mobile-nav"
@@ -76,7 +78,7 @@ export function TopNav() {
       </div>
 
       {mobileOpen && (
-        <nav id="mobile-nav" aria-label="Primary" className="border-t border-hairline bg-white md:hidden">
+        <nav id="mobile-nav" aria-label="Primary" className="border-t border-hairline bg-white lg:hidden">
           <ul className="flex flex-col p-2">
             {[...LINKS, { href: "/settings", label: "Profile & Settings" }].map((l) => (
               <li key={l.href}>

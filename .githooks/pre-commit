@@ -1,0 +1,8 @@
+#!/bin/sh
+# Block committing real env files (only .env.example is allowed).
+bad=$(git diff --cached --name-only | grep -E '(^|/)\.env($|\.)' | grep -v '\.env\.example$')
+if [ -n "$bad" ]; then
+  echo "pre-commit: refusing to commit env file(s):"; echo "$bad"
+  echo "Real values belong in an untracked .env (see .env.example)."
+  exit 1
+fi

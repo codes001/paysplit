@@ -62,7 +62,7 @@ Browser ──► Next.js (Vercel) ──────────────►
   1. block `admin/*` routes and unknown methods; reject cross-origin writes (CSRF);
   2. cap request bodies at 5 MB;
   3. **idempotency**: duplicate writes with the same `Idempotency-Key` reach the API once;
-  4. attach the bearer token from an **httpOnly, SameSite=Lax** cookie and forward, with a 20 s timeout;
+  4. attach the bearer token from an **httpOnly, SameSite=Lax** cookie, pass the user's IP (`X-Forwarded-For` / `X-Real-IP`, validated) so the API's per-IP limits apply per user rather than to the proxy's shared IPs, and forward with a 20 s timeout;
   5. move tokens from login / email-verification / password responses into cookies and strip them from the body.
 
   The backend's responses — status, error code, message and `Retry-After` — pass through unchanged, and the UI shows the backend's own error messages.
@@ -171,7 +171,7 @@ Targeting **WCAG 2.2 AA**:
 ## Testing
 
 ```bash
-npm test        # 50 unit tests
+npm test        # 54 unit tests
 ```
 
 - **Money:** naira parsing and formatting, basis points, the PRD salary example, skip-not-partial, priority ties, over-allocation, payday rollover (short months, leap years, Lagos midnight).

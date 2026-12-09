@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
+import { clientIp } from "@/server/client-ip";
 import { IdempotencyStore, KEY_PATTERN, sha256Hex, type StoredResponse } from "@/server/idempotency";
 import {
   SESSION_COOKIE,
@@ -53,8 +54,7 @@ function isSameOrigin(req: NextRequest): boolean {
 /** Stable, non-reversible client id for scoping idempotency keys: the hashed session, else the IP. */
 async function clientId(req: NextRequest, token: string | undefined): Promise<string> {
   if (token) return `s:${(await sha256Hex(token)).slice(0, 32)}`;
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
-  return `ip:${ip}`;
+  return `ip:${clientIp(req.headers) ?? "unknown"}`;
 }
 
 
@@ -125,6 +125,12 @@ async function callUpstream(opts: {
     if (v) headers.set(h, v);
   }
   if (bearer) headers.set("authorization", `Bearer ${bearer}`);
+  // Pass the end user's IP so the API's per-IP limits apply per user, not to our shared server IPs.
+  const ip = clientIp(req.headers);
+  if (ip) {
+    headers.set("x-forwarded-for", ip);
+    headers.set("x-real-ip", ip);
+  }
 
   let upstream: Response;
   try {

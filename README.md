@@ -113,6 +113,23 @@ src/
 - Errors show the **backend's own message** (e.g. not found, name mismatch, no face, attempt limit), next to the field they concern.
 - **Sandbox testing:** the API verifies through Dojah's **sandbox**, which only recognises Dojah's test numbers — **BVN `22222222222`** and **NIN `70123456789`**. Real BVNs/NINs return "not found" there. When that happens the form offers the test number (one click fills it in). Hide this with `NEXT_PUBLIC_SANDBOX=false`.
 
+## Setup checklist
+
+"Identity Approved" leads to `/dashboard?setup=1`, which opens the **Configure your Salary Partitions** modal over the dashboard (Figma setup-1…4). Each step saves as soon as it's submitted.
+
+| Step | Design | API |
+|---|---|---|
+| Income: employer, monthly salary (typed as `₦850,000`, sent in kobo), payday 1st–31st | setup-1 | `GET`/`PUT /setup/income` |
+| Wallet: name, category, budget target or "No Targeted Amount", accent colour | setup-2 | `GET /categories`, `POST /wallets` |
+| Recipient: bank, 10-digit account number (name looked up on the 10th digit, e.g. "Ali Dabbs ✓"), category, narration | setup-3 | `GET /banks`, `POST /beneficiaries/resolve`, `POST /beneficiaries` |
+| Rule: name, priority 1–100, wallet or beneficiary, fixed amount or percentage | setup-4 | `POST /split-rules` |
+
+- **Resumes at the first unfinished step** using `setupChecklist` from `GET /setup/progress`; the saved income is pre-filled.
+- **Go Back keeps what was typed.** Submitting an unchanged step again doesn't create a duplicate; a changed wallet is updated (`PATCH`) instead of re-created.
+- The rule step **pre-selects the wallet or beneficiary just created** and shows each wallet's balance. Fixed amounts are sent in kobo; percentages as the API expects (`12.5`, not basis points), with a live naira preview. Amounts above the monthly salary are caught before sending; the backend's checks (`ALLOCATION_EXCEEDS_SALARY`, `DESTINATION_HAS_RULE`, …) are shown with its own message next to the field.
+- **Skip** (or Esc) closes the modal; the URL is updated in place, with no page reload.
+- Responsive: two-column rows stack on phones, the stepper shrinks, and the buttons stay pinned at the bottom while the fields scroll.
+
 ## Money handling
 
 - Every amount is **integer kobo**. User input is parsed as a string straight into kobo (`parseNairaInput`), never through a float, so `"1.15"` is exactly `115`.
@@ -171,17 +188,19 @@ Targeting **WCAG 2.2 AA**:
 ## Testing
 
 ```bash
-npm test        # 54 unit tests
+npm test        # 72 unit tests
 ```
 
 - **Money:** naira parsing and formatting, basis points, the PRD salary example, skip-not-partial, priority ties, over-allocation, payday rollover (short months, leap years, Lagos midnight).
 - **Idempotency:** concurrent duplicates merged into one call, successes replayed, failures (422/429/503) never stored, key reuse rejected, expiry, per-client separation.
 - **KYC state:** resuming from `currentStep`, attempts left, E.164 phone numbers and per-country lengths.
+- **Setup state:** reading `setupChecklist` in either shape (list or map), the resume step, payday ordinals, live naira formatting.
 
 End-to-end checks were run in headless Chrome against a mock of the API, using a fake camera:
 - sign-up through the welcome modal; KYC profile → BVN → liveness → approved;
 - a name-mismatch error; three concurrent identical submissions producing **one** upstream call;
 - the backend's `429` (with `Retry-After`) shown with its own message and a matching countdown, with every attempt reaching the backend; resuming after reload; international upload, with a renamed PDF rejected;
+- the setup checklist: validation, all four steps saved, Go Back without duplicates, an unknown account showing the backend's message, the resolved name, an over-salary amount, a percentage rule to a beneficiary (`12.5` sent), resuming at the right step, and Esc to close;
 - every page checked for horizontal overflow at 320, 375, 768, 1024, 1280 and 1440 px.
 
 ---
@@ -206,6 +225,7 @@ Design decisions where the build differs from the Figma file:
 - **Contrast:** the Figma primary blue `#33A7F5` with white text is about 2.6:1, below AA. Buttons use `#2378B0` (same hue, 4.8:1) and text links use `#1F6493` (6.4:1).
 - **Logo:** vector-traced from the Figma export so it stays sharp at every size and can render in brand blue (nav) or black (modals). The favicon (`favicon.ico` 16/32/48, `icon.svg`), Apple touch icon and web-manifest icons are generated from the same vector.
 - **Loading:** a branded loader (the logo inside a rotating ring) shows while pages load, during sign-in and sign-out, and while a selfie is checked; inline lists use skeletons. It's announced to screen readers and stops spinning when reduced motion is on.
+- **Setup modal copy:** the frames say "Complete 5 steps" (there are 4), "Lunch Dashboard" and "Fix Amount"; the build says "4 steps", "Launch Dashboard" and "Fixed Amount". Step 2's stepper reads "Savings Vault" in one frame and "Savings Pocket" in the others; the build uses "Savings Pocket".
 - **Screens not in Figma** — set password, notifications drawer, idle-timeout warning, rate-limit notice, camera fallback, and loading/error states — reuse existing Figma patterns (auth modal, transaction details drawer).
 - **KYC:** the active step uses an accessible blue (the Figma blue fails contrast on the light panel); on phones the stepper sits in a row above the form, and the BVN/NIN switch shows short labels.
 - **Responsive:** Figma is designed at 1440 px. From 1280 px up the layout follows it exactly; below that, content stacks, and the nav collapses into a menu.

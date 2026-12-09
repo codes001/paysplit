@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "@fontsource-variable/inter";
+@import "@fontsource-variable/dm-sans";
 
 /*
  * Design tokens — taken from the Figma "Style Guide / Design system" page.
@@ -8,6 +9,7 @@
  */
 @theme {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "DM Sans Variable", ui-sans-serif, system-ui, sans-serif; /* setup modal headings */
 
   --color-brand-850: #0f324a;
   --color-brand-800: #144362;

@@ -73,7 +73,7 @@ export const setup = {
   progress: () => api<T.SetupProgress>("setup/progress"),
 };
 
-export const categories = { list: () => api<T.Category[]>("categories") };
+export const categories = { list: () => api<unknown>("categories").then((b) => toPage<T.Category>(b).items) };
 
 export const wallets = {
   list: () => api<unknown>("wallets").then((b) => toPage<T.Wallet>(b).items),
@@ -92,7 +92,8 @@ export const wallets = {
     api<unknown>(`wallets/${id}/move`, { method: "POST", body: { amount }, idempotencyKey: key }),
 };
 
-export const banks = { list: () => api<T.Bank[]>("banks") };
+// Documented as `[{ code, name }]`; tolerate a paginated envelope too.
+export const banks = { list: () => api<unknown>("banks").then((b) => toPage<T.Bank>(b).items) };
 
 export const beneficiaries = {
   resolve: (b: { bankCode: string; accountNumber: string }, key?: string) =>

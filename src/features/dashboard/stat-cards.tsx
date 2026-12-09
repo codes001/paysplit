@@ -36,7 +36,7 @@ export function StatCards({ summary, loading, accountName }: { summary: Summary 
             onClick={() => setHidden((h) => !h)}
             aria-pressed={hidden}
             aria-label={hidden ? "Show balance" : "Hide balance"}
-            className="grid size-10 place-items-center rounded-full hover:bg-gray-100"
+            className="grid size-10 place-items-center rounded-full hover:bg-gray-100 pop"
           >
             {hidden ? <EyeOff className="size-7" aria-hidden /> : <Eye className="size-7" aria-hidden />}
           </button>

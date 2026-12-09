@@ -78,7 +78,7 @@ export function CashFlow() {
             <select
               value={rangeId}
               onChange={(e) => setRangeId(e.target.value)}
-              className="h-12 appearance-none rounded-[12px] border border-[#e4e4e4] bg-white pr-11 pl-5 text-base text-ink focus-visible:outline-2 focus-visible:outline-brand-700"
+              className="h-12 appearance-none rounded-[12px] border border-[#e4e4e4] bg-white pr-11 pl-5 text-base text-ink transition-colors focus:border-brand-600 focus:outline-none focus:shadow-[var(--focus-line)]"
             >
               {options.map((o) => (
                 <option key={o.id} value={o.id} aria-label={RANGE_NAMES[o.id]}>

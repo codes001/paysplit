@@ -95,11 +95,61 @@ body {
   outline-offset: 2px;
 }
 
+/*
+ * Text fields don't get the outline above: their focus state is the field's
+ * own border turning blue with a hairline ring (the --focus-line shadow),
+ * applied in the field components. Checkboxes, radios and buttons keep the outline.
+ */
+:where(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea):focus-visible {
+  outline: none;
+}
+:root {
+  --focus-line: 0 0 0 0.5px var(--color-brand-600);
+  --focus-line-danger: 0 0 0 0.5px var(--color-danger);
+}
+
+/* Button motion: text buttons lift with a soft shadow; icon buttons pop. */
+@utility lift {
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 220ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease;
+  &:hover:not(:disabled, [aria-disabled="true"]) {
+    transform: translateY(-2px);
+  }
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transform: translateY(0) scale(0.98);
+    transition-duration: 80ms;
+  }
+}
+@utility pop {
+  transition:
+    transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 160ms ease,
+    color 160ms ease;
+  &:hover:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(1.1);
+  }
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.94);
+    transition-duration: 80ms;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  /* No movement at all, just the colour changes. */
+  .lift:hover,
+  .lift:active,
+  .pop:hover,
+  .pop:active {
+    transform: none !important;
   }
 }

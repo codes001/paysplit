@@ -46,7 +46,7 @@ export function WalletList({ onCreate }: { onCreate: () => void }) {
         <h2 id="wallets-title" className="text-lg text-ink">
           Wallets
         </h2>
-        <Link href="/destinations?tab=wallets" className="grid size-8 place-items-center rounded-md hover:bg-gray-100" aria-label="All wallets">
+        <Link href="/destinations?tab=wallets" className="grid size-8 place-items-center rounded-md hover:bg-gray-100 pop" aria-label="All wallets">
           <ChevronRight className="size-5" aria-hidden />
         </Link>
       </div>

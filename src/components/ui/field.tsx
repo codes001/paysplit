@@ -67,7 +67,7 @@ export function Field({ label, error, hint, required, className, children }: Fie
 }
 
 const control =
-  "w-full rounded-[12px] border border-field bg-white px-3.5 text-base text-ink shadow-[var(--shadow-xs)] placeholder:text-placeholder transition-colors focus:border-brand-600 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 disabled:bg-gray-50 disabled:text-gray-600 aria-[invalid=true]:border-danger aria-[invalid=true]:focus-visible:ring-danger-bg";
+  "w-full rounded-[12px] border border-field bg-white px-3.5 text-base text-ink shadow-[var(--shadow-xs)] placeholder:text-placeholder transition-colors focus:border-brand-600 focus:outline-none focus:shadow-[var(--focus-line)] disabled:bg-gray-50 disabled:text-gray-600 aria-[invalid=true]:border-danger aria-[invalid=true]:focus:shadow-[var(--focus-line-danger)]";
 
 type Size = { fieldSize?: "lg" | "md" };
 const height = (s: Size["fieldSize"]) => (s === "lg" ? "h-[60px]" : "h-12");
@@ -75,7 +75,7 @@ const height = (s: Size["fieldSize"]) => (s === "lg" ? "h-[60px]" : "h-12");
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & Size & { prefix?: ReactNode }>(
   ({ className, fieldSize = "md", prefix, ...props }, ref) =>
     prefix ? (
-      <div className={cn(control, height(fieldSize), "flex items-center gap-2 focus-within:border-brand-600 focus-within:ring-4 focus-within:ring-brand-100", className)}>
+      <div className={cn(control, height(fieldSize), "flex items-center gap-2 focus-within:border-brand-600 focus-within:shadow-[var(--focus-line)]", className)}>
         <span className="shrink-0 text-gray-700">{prefix}</span>
         <input ref={ref} className="h-full min-w-0 flex-1 bg-transparent outline-none placeholder:text-placeholder" {...props} />
       </div>
@@ -99,7 +99,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
         <button
           type="button"
           onClick={() => setShow((s) => !s)}
-          className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-gray-700 hover:bg-gray-50"
+          className="absolute right-2 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-gray-700 hover:bg-gray-50 pop"
           aria-label={show ? "Hide password" : "Show password"}
           aria-pressed={show}
         >

@@ -549,7 +549,7 @@ function RowActions({
   onDelete: () => void;
 }) {
   const btn =
-    "grid size-9 place-items-center rounded-md hover:bg-gray-100 disabled:opacity-50";
+    "grid size-9 place-items-center rounded-md hover:bg-gray-100 pop disabled:opacity-50";
   const paused = rule.status === "paused";
   return (
     <div className="flex items-center justify-end gap-1">

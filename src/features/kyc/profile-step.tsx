@@ -86,7 +86,7 @@ export function ProfileStep({
           </label>
           <div
             className={cn(
-              "flex h-[60px] overflow-hidden rounded-[12px] border border-field bg-white shadow-[var(--shadow-xs)] focus-within:border-brand-600 focus-within:ring-4 focus-within:ring-brand-100",
+              "flex h-[60px] overflow-hidden rounded-[12px] border border-field bg-white shadow-[var(--shadow-xs)] focus-within:border-brand-600 focus-within:shadow-[var(--focus-line)]",
               (localError || apiPhoneError) && "border-danger",
             )}
           >

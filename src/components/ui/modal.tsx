@@ -74,7 +74,7 @@ export function Modal({
             </div>
             {dismissible && (
               <Dialog.Close
-                className="absolute right-4 top-4 grid size-11 place-items-center rounded-lg text-gray-700 hover:bg-gray-50"
+                className="absolute right-4 top-4 grid size-11 place-items-center rounded-lg text-gray-700 hover:bg-gray-50 pop"
                 aria-label="Close"
               >
                 <X className="size-6" aria-hidden />

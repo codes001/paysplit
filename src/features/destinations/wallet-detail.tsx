@@ -68,17 +68,17 @@ export function WalletDetail() {
           <div className="flex flex-col gap-6 p-2 sm:p-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-4">
-                <Link href="/destinations" className="grid size-10 place-items-center rounded-lg hover:bg-gray-100" aria-label="Back to destinations">
+                <Link href="/destinations" className="grid size-10 place-items-center rounded-lg hover:bg-gray-100 pop" aria-label="Back to destinations">
                   <ArrowLeft className="size-6" aria-hidden />
                 </Link>
                 {raw.isPending ? <Skeleton className="h-8 w-48" /> : <h2 className="text-2xl text-[#171918] sm:text-[28px]">{name}</h2>}
               </div>
               {w && (
                 <div className="flex flex-wrap items-center gap-2 sm:gap-4">
-                  <button type="button" onClick={() => setDel(true)} className="flex h-12 items-center gap-2 rounded-[12px] px-3 text-base text-[#d92d20] hover:bg-red-50">
+                  <button type="button" onClick={() => setDel(true)} className="lift flex h-12 items-center gap-2 rounded-[12px] px-3 text-base text-[#d92d20] hover:bg-red-50">
                     <Trash2 className="size-5" aria-hidden /> Delete
                   </button>
-                  <button type="button" onClick={() => setEdit(true)} className="flex h-12 items-center gap-2 rounded-[12px] px-3 text-lg text-ink hover:bg-gray-100">
+                  <button type="button" onClick={() => setEdit(true)} className="lift flex h-12 items-center gap-2 rounded-[12px] px-3 text-lg text-ink hover:bg-gray-100">
                     <Pencil className="size-5" aria-hidden /> Edit Wallet
                   </button>
                   <Button size="lg" className="h-12 gap-2 px-5 text-lg font-normal" onClick={() => setMove(true)}>

@@ -98,7 +98,7 @@ export function TopNav() {
         <div className="flex items-center gap-2 md:gap-3">
           <Link
             href="/transactions?focus=search"
-            className="hidden size-10 place-items-center rounded-[12px] border border-hairline hover:bg-gray-50 sm:grid"
+            className="hidden size-10 place-items-center rounded-[12px] border border-hairline hover:bg-gray-50 sm:grid pop"
             aria-label="Search transactions"
           >
             <Search className="size-5" aria-hidden />
@@ -171,7 +171,7 @@ function NotificationsButton() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="relative grid size-10 place-items-center rounded-[12px] border border-hairline hover:bg-gray-50"
+        className="relative grid size-10 place-items-center rounded-[12px] border border-hairline hover:bg-gray-50 pop"
         aria-label={
           unread ? `Notifications, ${unread} unread` : "Notifications"
         }
@@ -273,7 +273,7 @@ function ProfileMenu() {
                 <p className="text-sm text-gray-500">Tier {user?.tier ?? 1}</p>
               </div>
               <Popover.Close
-                className="grid size-9 place-items-center rounded-lg text-[#5f6b7a] hover:bg-gray-50"
+                className="grid size-9 place-items-center rounded-lg text-[#5f6b7a] hover:bg-gray-50 pop"
                 aria-label="Close"
               >
                 <X className="size-5" aria-hidden />
@@ -292,7 +292,7 @@ function ProfileMenu() {
                             .writeText(account.accountNumber!)
                             .then(() => toast.success("Account number copied"))
                         }
-                        className="grid size-8 place-items-center rounded-md hover:bg-gray-50"
+                        className="grid size-8 place-items-center rounded-md hover:bg-gray-50 pop"
                         aria-label="Copy account number"
                       >
                         <CopyIcon />

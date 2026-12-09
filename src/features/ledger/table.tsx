@@ -57,7 +57,7 @@ export function SearchBox({ value, onChange, label, autoFocus }: { value: string
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Search"
-        className="h-11 w-full rounded-[12px] border border-[#e4e4e4] bg-white pr-3 pl-11 text-base placeholder:text-[#7c7c7c] focus-visible:outline-2 focus-visible:outline-brand-700 sm:w-[200px]"
+        className="h-11 w-full rounded-[12px] border border-[#e4e4e4] bg-white pr-3 pl-11 text-base placeholder:text-[#7c7c7c] transition-colors focus:border-brand-600 focus:outline-none focus:shadow-[var(--focus-line)] sm:w-[200px]"
       />
     </label>
   );
@@ -227,11 +227,11 @@ export function TxnTable({ rows, loading, error, onRetry, onOpen, action = "open
                   <td className={cn("px-3 whitespace-nowrap", AMOUNT_COLOR[kind])}>{amountLabel(t)}</td>
                   <td className="pr-4">
                     {action === "receipt" ? (
-                      <button type="button" onClick={() => onReceipt?.(t)} className="grid size-9 place-items-center rounded-md hover:bg-gray-100" aria-label={`Download receipt for ${t.reference ?? txnName(t)}`}>
+                      <button type="button" onClick={() => onReceipt?.(t)} className="grid size-9 place-items-center rounded-md hover:bg-gray-100 pop" aria-label={`Download receipt for ${t.reference ?? txnName(t)}`}>
                         <Share className="size-5" aria-hidden />
                       </button>
                     ) : (
-                      <button type="button" onClick={() => onOpen(t)} className="grid size-9 place-items-center rounded-md hover:bg-gray-100" aria-label={`View details of ${t.reference ?? txnName(t)}`}>
+                      <button type="button" onClick={() => onOpen(t)} className="grid size-9 place-items-center rounded-md hover:bg-gray-100 pop" aria-label={`View details of ${t.reference ?? txnName(t)}`}>
                         <ChevronRight className="size-5" aria-hidden />
                       </button>
                     )}
@@ -289,7 +289,7 @@ export function Pagination({ page, pages, onPage }: { page: number; pages: numbe
         onClick={() => onPage(page - 1)}
         disabled={page <= 1}
         aria-label="Previous page"
-        className="grid size-9 place-items-center rounded-full text-ink hover:bg-gray-100 disabled:text-[#c2c2c2] disabled:hover:bg-transparent"
+        className="grid size-9 place-items-center rounded-full text-ink hover:bg-gray-100 disabled:text-[#c2c2c2] disabled:hover:bg-transparent pop"
       >
         <ChevronLeft className="size-5" aria-hidden />
       </button>
@@ -305,7 +305,7 @@ export function Pagination({ page, pages, onPage }: { page: number; pages: numbe
             onClick={() => onPage(p)}
             aria-current={p === page ? "page" : undefined}
             aria-label={`Page ${p}`}
-            className={cn("grid size-9 place-items-center rounded-full text-[15px] sm:size-10", p === page ? "bg-black text-white" : "text-ink hover:bg-gray-100")}
+            className={cn("pop grid size-9 place-items-center rounded-full text-[15px] sm:size-10", p === page ? "bg-black text-white" : "text-ink hover:bg-gray-100")}
           >
             {p}
           </button>
@@ -316,7 +316,7 @@ export function Pagination({ page, pages, onPage }: { page: number; pages: numbe
         onClick={() => onPage(page + 1)}
         disabled={page >= pages}
         aria-label="Next page"
-        className="grid size-9 place-items-center rounded-full bg-[#f2f2f2] text-ink hover:bg-gray-200 disabled:bg-transparent disabled:text-[#c2c2c2] sm:size-10"
+        className="grid size-9 place-items-center rounded-full bg-[#f2f2f2] text-ink hover:bg-gray-200 disabled:bg-transparent disabled:text-[#c2c2c2] sm:size-10 pop"
       >
         <ChevronRight className="size-5" aria-hidden />
       </button>

@@ -166,7 +166,7 @@ function NigeriaForm({ onDone }: { onDone: (summary: string) => void }) {
           aria-invalid={localError || friendly ? true : undefined}
           aria-describedby={`${inputId}-help${localError || friendly ? ` ${inputId}-error` : ""}`}
           className={cn(
-            "h-[60px] w-full rounded-[12px] border border-field bg-white px-3.5 text-base tracking-wide text-ink shadow-[var(--shadow-xs)] placeholder:tracking-normal placeholder:text-placeholder focus:border-brand-600 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-100",
+            "h-[60px] w-full rounded-[12px] border border-field bg-white px-3.5 text-base tracking-wide text-ink shadow-[var(--shadow-xs)] placeholder:tracking-normal placeholder:text-placeholder focus:border-brand-600 focus:outline-none focus:shadow-[var(--focus-line)]",
             (localError || friendly) && "border-danger",
           )}
         />

@@ -126,7 +126,7 @@ export function Row({ children }: { children: ReactNode }) {
 }
 
 const control =
-  "h-[60px] w-full rounded-[12px] border border-field bg-white px-3.5 text-base text-ink shadow-[var(--shadow-xs)] placeholder:text-placeholder transition-colors focus:border-brand-600 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-100 disabled:bg-gray-50 disabled:text-gray-500 aria-[invalid=true]:border-danger";
+  "h-[60px] w-full rounded-[12px] border border-field bg-white px-3.5 text-base text-ink shadow-[var(--shadow-xs)] placeholder:text-placeholder transition-colors focus:border-brand-600 focus:outline-none focus:shadow-[var(--focus-line)] disabled:bg-gray-50 disabled:text-gray-500 aria-[invalid=true]:border-danger";
 
 /** Naira amount input: formats as you type ("₦850,000"); the parent parses it to kobo. */
 export const NairaInput = forwardRef<

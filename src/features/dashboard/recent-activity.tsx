@@ -57,7 +57,7 @@ export function RecentActivity() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search"
-              className="h-10 w-full rounded-[12px] border border-[#e4e4e4] bg-white pr-3 pl-11 text-base placeholder:text-[#7c7c7c] focus-visible:outline-2 focus-visible:outline-brand-700 sm:w-[144px] xl:w-[144px]"
+              className="h-10 w-full rounded-[12px] border border-[#e4e4e4] bg-white pr-3 pl-11 text-base placeholder:text-[#7c7c7c] transition-colors focus:border-brand-600 focus:outline-none focus:shadow-[var(--focus-line)] sm:w-[144px] xl:w-[144px]"
             />
           </label>
           <div role="tablist" aria-label="Filter activity" className="grid grid-cols-3 rounded-[12px] border border-[#e4e4e4] bg-[#f4f4f4] p-1 sm:flex">
@@ -138,7 +138,7 @@ export function RecentActivity() {
                     </td>
                     <td className="px-3 text-base whitespace-nowrap text-brand-700">{signed(t)}</td>
                     <td className="pr-4">
-                      <Link href={`/transactions?id=${t.id}`} className="grid size-8 place-items-center rounded-md hover:bg-gray-100" aria-label={`View ${name(t)} details`}>
+                      <Link href={`/transactions?id=${t.id}`} className="grid size-8 place-items-center rounded-md hover:bg-gray-100 pop" aria-label={`View ${name(t)} details`}>
                         <ChevronRight className="size-5" aria-hidden />
                       </Link>
                     </td>

@@ -84,7 +84,7 @@ export function OtpInput({
             if (v) focus(i + 1);
           }}
           className={cn(
-            "h-[60px] w-full max-w-[60px] rounded-[10px] border border-[#dde3e8] bg-white text-center text-2xl font-medium text-[#102d40] focus:border-brand-500 focus:outline-none focus-visible:ring-4 focus-visible:ring-brand-100",
+            "h-[60px] w-full max-w-[60px] rounded-[10px] border border-[#dde3e8] bg-white text-center text-2xl font-medium text-[#102d40] focus:border-brand-600 focus:outline-none focus:shadow-[var(--focus-line)]",
             invalid && "border-danger",
           )}
         />

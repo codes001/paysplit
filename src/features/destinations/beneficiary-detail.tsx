@@ -44,7 +44,7 @@ export function BeneficiaryDetail() {
         ) : (
           <div className="flex flex-col gap-6 p-2 sm:p-3">
             <div className="flex items-center gap-4">
-              <Link href="/destinations?tab=beneficiaries" className="grid size-10 place-items-center rounded-lg hover:bg-gray-100" aria-label="Back to beneficiaries">
+              <Link href="/destinations?tab=beneficiaries" className="grid size-10 place-items-center rounded-lg hover:bg-gray-100 pop" aria-label="Back to beneficiaries">
                 <ArrowLeft className="size-6" aria-hidden />
               </Link>
               {raw.isPending ? <Skeleton className="h-8 w-48" /> : <h2 className="text-2xl text-[#171918] sm:text-[28px]">{name}</h2>}
@@ -67,7 +67,7 @@ export function BeneficiaryDetail() {
                           <button
                             type="button"
                             onClick={() => navigator.clipboard.writeText(b.accountNumber).then(() => toast.success("Account number copied"))}
-                            className="grid size-9 place-items-center rounded-md hover:bg-gray-50"
+                            className="grid size-9 place-items-center rounded-md hover:bg-gray-50 pop"
                             aria-label="Copy account number"
                           >
                             <CopyIcon color="#000" className="size-7" />

@@ -60,7 +60,7 @@ export function FileDrop({
               if (input.current) input.current.value = "";
             }}
             disabled={disabled}
-            className="grid size-9 place-items-center rounded-md text-gray-700 hover:bg-gray-50"
+            className="grid size-9 place-items-center rounded-md text-gray-700 hover:bg-gray-50 pop"
             aria-label={`Remove ${file.name}`}
           >
             <X className="size-4" aria-hidden />

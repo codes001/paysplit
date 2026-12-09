@@ -96,7 +96,7 @@ function ExportButton() {
           setBusy(false);
         }
       }}
-      className="inline-flex h-[60px] flex-1 items-center justify-center gap-2 rounded-[12px] border border-white/25 bg-black/40 px-6 text-base text-white transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-70 sm:flex-none"
+      className="lift inline-flex h-[60px] flex-1 items-center justify-center gap-2 rounded-[12px] border border-white/25 bg-black/40 px-6 text-base text-white hover:border-white/50 hover:bg-white/10 hover:shadow-[0_12px_28px_-12px_rgba(92,185,247,0.6)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-70 sm:flex-none"
     >
       {busy ? "Exporting…" : "Export"} <Share className="size-5" aria-hidden />
     </button>

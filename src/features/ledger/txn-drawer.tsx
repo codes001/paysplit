@@ -35,7 +35,7 @@ export function TransactionDrawer({ id, preview, onClose }: { id: string | null;
         >
           <div className="flex items-center justify-between px-6 py-5">
             <Dialog.Title className="text-xl text-[#101828]">Transaction Details</Dialog.Title>
-            <Dialog.Close className="grid size-10 place-items-center rounded-lg text-[#5f6b7a] hover:bg-gray-50" aria-label="Close">
+            <Dialog.Close className="grid size-10 place-items-center rounded-lg text-[#5f6b7a] hover:bg-gray-50 pop" aria-label="Close">
               <X className="size-6" aria-hidden />
             </Dialog.Close>
           </div>
@@ -75,7 +75,7 @@ export function TransactionDrawer({ id, preview, onClose }: { id: string | null;
                   setBusy(false);
                 }
               }}
-              className="flex items-center gap-2 rounded-lg px-4 py-2.5 text-lg text-ink hover:bg-gray-50 disabled:opacity-50"
+              className="lift flex items-center gap-2 rounded-lg px-4 py-2.5 text-lg text-ink hover:bg-gray-50 disabled:opacity-50"
             >
               <Share className="size-5" aria-hidden /> {busy ? "Exporting…" : "Export"}
             </button>

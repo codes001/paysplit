@@ -365,7 +365,7 @@ function BeneficiariesTab({ onAdd }: { onAdd: () => void }) {
 }
 
 function RowActions({ b, onEdit, onDelete }: { b: BeneficiaryView; onEdit: () => void; onDelete: () => void }) {
-  const btn = "grid size-9 place-items-center rounded-md hover:bg-gray-100";
+  const btn = "grid size-9 place-items-center rounded-md hover:bg-gray-100 pop";
   return (
     <div className="flex items-center justify-end gap-1">
       <Link href={`/destinations/beneficiaries/${b.id}`} className={btn} aria-label={`View ${b.accountName}`}>

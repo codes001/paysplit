@@ -43,7 +43,7 @@ export function NotificationsPanel({ open, onOpenChange }: { open: boolean; onOp
                   <CheckCheck className="size-4" aria-hidden /> Mark all read
                 </Button>
               )}
-              <Dialog.Close className="grid size-10 place-items-center rounded-lg hover:bg-gray-50" aria-label="Close notifications">
+              <Dialog.Close className="grid size-10 place-items-center rounded-lg hover:bg-gray-50 pop" aria-label="Close notifications">
                 <X className="size-5" aria-hidden />
               </Dialog.Close>
             </div>

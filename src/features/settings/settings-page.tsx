@@ -199,7 +199,7 @@ function ProfileColumn({ p }: { p: Profile | null }) {
                 <button
                   type="button"
                   onClick={() => copy(p.accountId!, "Account ID")}
-                  className="grid size-8 place-items-center rounded-md hover:bg-white"
+                  className="grid size-8 place-items-center rounded-md hover:bg-white pop"
                   aria-label="Copy account ID"
                 >
                   <CopyIcon color="#000" className="size-6" />
@@ -263,7 +263,7 @@ function ProfileColumn({ p }: { p: Profile | null }) {
                   <button
                     type="button"
                     onClick={() => copy(acctNumber, "Account number")}
-                    className="grid size-9 place-items-center rounded-md hover:bg-gray-50"
+                    className="grid size-9 place-items-center rounded-md hover:bg-gray-50 pop"
                     aria-label="Copy account number"
                   >
                     <CopyIcon color="#000" className="size-7" />
@@ -629,7 +629,7 @@ function PhoneControl({
   onValue: (v: string) => void;
 } & Record<string, unknown>) {
   return (
-    <div className="flex h-[60px] overflow-hidden rounded-[12px] border border-field bg-white shadow-[var(--shadow-xs)] focus-within:border-brand-600 focus-within:ring-4 focus-within:ring-brand-100 has-[[aria-invalid=true]]:border-danger">
+    <div className="flex h-[60px] overflow-hidden rounded-[12px] border border-field bg-white shadow-[var(--shadow-xs)] focus-within:border-brand-600 focus-within:shadow-[var(--focus-line)] has-[[aria-invalid=true]]:border-danger">
       <label className="relative flex shrink-0 items-center border-r border-field">
         <span className="sr-only">Country code</span>
         <select
@@ -796,7 +796,7 @@ function CurrencyAmount({
   ...rest
 }: { value: string; onValue: (v: string) => void } & Record<string, unknown>) {
   return (
-    <div className="flex h-[60px] overflow-hidden rounded-[12px] border border-field bg-white shadow-[var(--shadow-xs)] focus-within:border-brand-600 focus-within:ring-4 focus-within:ring-brand-100 has-[[aria-invalid=true]]:border-danger">
+    <div className="flex h-[60px] overflow-hidden rounded-[12px] border border-field bg-white shadow-[var(--shadow-xs)] focus-within:border-brand-600 focus-within:shadow-[var(--focus-line)] has-[[aria-invalid=true]]:border-danger">
       <span
         className="flex shrink-0 items-center gap-2 border-r border-field px-4 text-base text-ink"
         title="Salaries are paid in naira"
@@ -809,7 +809,7 @@ function CurrencyAmount({
         value={value}
         onValueChange={onValue}
         placeholder="₦850,000"
-        className="h-full rounded-none border-0 shadow-none focus:border-0 focus-visible:ring-0"
+        className="h-full rounded-none border-0 shadow-none focus:border-0 focus:shadow-none"
       />
     </div>
   );

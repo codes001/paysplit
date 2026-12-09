@@ -46,7 +46,7 @@ export function FancyModal({
           <div className="relative shrink-0 bg-[url(/setup/header-bg.webp)] bg-[length:100%_auto] bg-top bg-no-repeat px-12 pt-10 pb-4 text-center sm:pt-[46px]">
             <Dialog.Title className="font-display text-2xl leading-8 font-semibold text-[#101828] sm:text-[28px]">{title}</Dialog.Title>
             {description && <Dialog.Description className="mt-1 font-display text-sm text-muted">{description}</Dialog.Description>}
-            <Dialog.Close className="absolute top-5 right-4 grid size-11 place-items-center rounded-lg text-[#5f6b7a] hover:bg-black/5 sm:top-[50px] sm:right-6" aria-label="Close">
+            <Dialog.Close className="absolute top-5 right-4 grid size-11 place-items-center rounded-lg text-[#5f6b7a] hover:bg-black/5 sm:top-[50px] sm:right-6 pop" aria-label="Close">
               <X className="size-6" aria-hidden />
             </Dialog.Close>
           </div>

@@ -126,7 +126,7 @@ function Chart({ buckets, daily }: { buckets: Bucket[]; daily: boolean }) {
   };
 
   return (
-    <div className="overflow-x-auto pb-1">
+    <div className="relative overflow-x-auto pb-1">
       <div className="relative min-w-[520px] pl-14">
         {/* Y axis */}
         <div aria-hidden className="absolute top-0 left-0 flex w-12 flex-col justify-between pr-1 text-right text-[13px] whitespace-nowrap text-[#5f5f5f]" style={{ height: PLOT_H }}>

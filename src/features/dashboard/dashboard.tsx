@@ -7,7 +7,8 @@ import * as api from "@/lib/api/endpoints";
 import { isKycApproved, qk, useMe, useSalaryAccount, useSetupProgress } from "@/lib/queries";
 import { parseChecklist } from "@/features/setup/setup-state";
 import { CashFlow } from "./cash-flow";
-import { CreateWalletModal } from "./create-wallet-modal";
+import { RuleDialog } from "@/features/destinations/rule-dialog";
+import { WalletFormModal } from "@/features/destinations/wallet-form-modal";
 import { normaliseSummary, onboardingState } from "./dashboard-data";
 import { Hero } from "./hero";
 import { OnboardingBanner } from "./onboarding";
@@ -25,6 +26,7 @@ export function Dashboard() {
   const account = useSalaryAccount();
   const summary = useQuery({ queryKey: qk.dashboard, queryFn: api.dashboard.summary, select: normaliseSummary });
   const [createOpen, setCreateOpen] = useState(false);
+  const [ruleWallet, setRuleWallet] = useState<string | null>(null);
 
   const onboarding = me.data?.onboarding;
   const kycDone = isKycApproved(onboarding?.kycStatus as string | undefined) || account.data?.status === "active" || account.data?.status === "pending";
@@ -79,7 +81,8 @@ export function Dashboard() {
         <WalletList onCreate={() => setCreateOpen(true)} />
       </div>
 
-      <CreateWalletModal open={createOpen} onOpenChange={setCreateOpen} />
+      <WalletFormModal open={createOpen} onOpenChange={setCreateOpen} onCreateRule={setRuleWallet} />
+      <RuleDialog open={!!ruleWallet} onOpenChange={(o) => !o && setRuleWallet(null)} destination={ruleWallet ? { type: "wallet", id: ruleWallet } : null} />
     </div>
   );
 }

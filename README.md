@@ -148,6 +148,29 @@ src/
 - **Response shapes for the dashboard are undocumented**, so `features/dashboard/dashboard-data.ts` reads the likely field names and never throws: anything missing shows as `₦0.0` or `-`, the way the empty-state design does.
 - **Responsive:** the hero stacks (greeting, carousel, buttons); the stat cards go 4 → 2 → 1 columns; the chart, partition, activity and wallets stack below 1280px; the chart scrolls sideways on small phones; the activity table becomes a list under 768px.
 
+## Transactions
+
+`/transactions` (transactions-1): All / Wallet / Beneficiary tabs, search (debounced), 10 per page with numbered pagination, and **Export Statement CSV** for the current filters (`GET /transactions`, `GET /transactions/export`). Tab, search, page and the open transaction live in the URL, so a filtered view or a single transaction can be bookmarked or shared (`/transactions?id=…`); the nav's search icon opens the page with the search box focused.
+
+- **Transaction Details** drawer (modal-on-transactions): amount, status, destination, type, Lagos-time timestamp, settlement reference; filled from `GET /transactions/{id}`. **Export** downloads a PDF receipt built in the browser (the API has no single-receipt export).
+- Ticking rows enables **Export selected** (a CSV of just those rows).
+- Amounts follow the design: money to wallets in blue, to beneficiaries in red, salary in green without a sign.
+
+## Destinations
+
+| Screen | Design | API |
+|---|---|---|
+| Wallets tab: cards with balance, goal bar, created date, "View wallet"; All Wallet Activity (All / Money in / Money out, search, pages) | destinations-1 | `GET /wallets`, `GET /wallets/activity?direction` |
+| Create New Wallet: **Save**, or **Create Rule** to go straight on to a split rule for it | create-new-wallet | `POST /wallets` (then `POST /split-rules`) |
+| Wallet detail: available, total allocated, total moved back, goal progress; linked rule with **Reconfigure Rule**; history (All / Allocated / Moved); **Edit Wallet**, **Move**, Delete | destinations-2 | `GET /wallets/{id}`, `GET /wallets/{id}/transactions?filter`, `PATCH /wallets/{id}`, `POST /wallets/{id}/move`, `DELETE /wallets/{id}`, `PATCH /split-rules/{id}` |
+| Beneficiary tab: All / Active / Paused, search, masked account, next split date (from the payday), view / edit / delete | destinations-3 | `GET /beneficiaries?status`, `PATCH`, `DELETE /beneficiaries/{id}` |
+| Add Recipient/Beneficiary: bank, account number (name looked up on the 10th digit), category, narration; **Save** or **Create Rule** | add-recipient-modal | `POST /beneficiaries/resolve`, `POST /beneficiaries` |
+| Beneficiary detail: total allocated, linked rule, account details with copy, transfer history with a receipt per row | destinations-4 | `GET /beneficiaries/{id}`, `GET /beneficiaries/{id}/transactions` |
+
+- **Create Rule / Reconfigure Rule** open the same rule form as setup step 4 (same checks), pre-filled when editing.
+- If a wallet or beneficiary response doesn't include its rule, the page finds it in `GET /split-rules`.
+- The backend's messages are shown as-is (e.g. `WALLET_NAME_TAKEN`, `WALLET_NOT_EMPTY`, `INSUFFICIENT_BALANCE`, `ACCOUNT_NOT_FOUND`), next to the field when there is one.
+
 ## Money handling
 
 - Every amount is **integer kobo**. User input is parsed as a string straight into kobo (`parseNairaInput`), never through a float, so `"1.15"` is exactly `115`.
@@ -206,12 +229,13 @@ Targeting **WCAG 2.2 AA**:
 ## Testing
 
 ```bash
-npm test        # 84 unit tests
+npm test        # 100 unit tests
 ```
 
 - **Money:** naira parsing and formatting, basis points, the PRD salary example, skip-not-partial, priority ties, over-allocation, payday rollover (short months, leap years, Lagos midnight).
 - **Idempotency:** concurrent duplicates merged into one call, successes replayed, failures (422/429/503) never stored, key reuse rejected, expiry, per-client separation.
 - **KYC state:** resuming from `currentStep`, attempts left, E.164 phone numbers and per-country lengths.
+- **Ledger & destinations:** transaction kind and amount labels, Lagos-time formats, pagination pages, rule values, goal progress, CSV escaping, wallet / beneficiary response shapes, finding a linked rule.
 - **Dashboard data:** summary and cash-flow parsing in several shapes (and junk), axis steps, compact naira, date labels, onboarding percent.
 - **Setup state:** reading `setupChecklist` in either shape (list or map), the resume step, payday ordinals, live naira formatting.
 
@@ -221,6 +245,7 @@ End-to-end checks were run in headless Chrome against a mock of the API, using a
 - the backend's `429` (with `Retry-After`) shown with its own message and a matching countdown, with every attempt reaching the backend; resuming after reload; international upload, with a renamed PDF rejected;
 - the setup checklist: validation, all four steps saved, Go Back without duplicates, an unknown account showing the backend's message, the resolved name, an over-salary amount, a percentage rule to a beneficiary (`12.5` sent), resuming at the right step, and Esc to close;
 - the dashboard with data and empty: hiding the balance, activity tabs and search, CSV export, chart keyboard navigation and range change, notifications from the carousel, creating a wallet, and the onboarding checklist links;
+- Transactions and Destinations (49 checks, each asserting the exact request sent): pagination, tabs and search parameters, filtered CSV export, the details drawer and deep link, PDF receipts, exporting selected rows; creating a wallet (duplicate-name error, then Create Rule with the new wallet pre-selected), reconfiguring a rule, editing a wallet, moving funds (over-balance check, amount in kobo), deleting a non-empty wallet (backend message), filtering, editing, pausing, deleting and adding beneficiaries, and copying an account number;
 - every page checked for horizontal overflow at 320, 375, 768, 1024, 1280 and 1440 px.
 
 ---
@@ -247,6 +272,7 @@ Design decisions where the build differs from the Figma file:
 - **Loading:** a branded loader (the logo inside a rotating ring) shows while pages load, during sign-in and sign-out, and while a selfie is checked; inline lists use skeletons. It's announced to screen readers and stops spinning when reduced motion is on.
 - **Setup modal copy:** the frames say "Complete 5 steps" (there are 4), "Lunch Dashboard" and "Fix Amount"; the build says "4 steps", "Launch Dashboard" and "Fixed Amount". Step 2's stepper reads "Savings Vault" in one frame and "Savings Pocket" in the others; the build uses "Savings Pocket".
 - **Dashboard:** the chart's axis labels are computed from the data (round steps such as ₦200k) rather than the placeholder ₦65/₦45/₦25. The activity table's checkbox column isn't included, as the design gives it no action. The onboarding banner's text changes to "Add your salary source…" once KYC is done.
+- **Destinations:** "Move" opens a move-to-salary form, and wallet detail has a Delete button (the API supports it), both in the existing modal style. Editing a beneficiary only changes category, narration and active/paused, as the API allows.
 - **Screens not in Figma** — set password, notifications drawer, idle-timeout warning, rate-limit notice, camera fallback, and loading/error states — reuse existing Figma patterns (auth modal, transaction details drawer).
 - **KYC:** the active step uses an accessible blue (the Figma blue fails contrast on the light panel); on phones the stepper sits in a row above the form, and the BVN/NIN switch shows short labels.
 - **Responsive:** Figma is designed at 1440 px. From 1280 px up the layout follows it exactly; below that, content stacks, and the nav collapses into a menu.

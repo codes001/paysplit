@@ -1,6 +1,6 @@
 "use client";
 
-import { BriefcaseBusiness, ChevronRight, GraduationCap, HeartPulse, House, PiggyBank, Plane, ShoppingBasket, Wallet as WalletIcon, type LucideIcon } from "lucide-react";
+import { BriefcaseBusiness, ChevronRight, GraduationCap, HeartPulse, House, PiggyBank, Plane, ShoppingBasket, Wallet as WalletIcon } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ErrorState, Skeleton } from "@/components/ui/feedback";
@@ -9,7 +9,7 @@ import { formatNaira } from "@/lib/money";
 import { useCategories, useWallets } from "@/lib/queries";
 
 /** Solid tile colour and row tint per accent colour (design: green / orange / purple rows). */
-const ACCENTS: Record<string, { tile: string; tint: string }> = {
+export const ACCENTS: Record<string, { tile: string; tint: string }> = {
   green: { tile: "#0f9523", tint: "#effbf1" },
   orange: { tile: "#fc4f24", tint: "#fff3ef" },
   purple: { tile: "#8a38f5", tint: "#f3ebfd" },
@@ -20,16 +20,18 @@ const ACCENTS: Record<string, { tile: string; tint: string }> = {
   pink: { tile: "#c11574", tint: "#fdf0f7" },
 };
 
-function iconFor(text: string): LucideIcon {
+/** Category icon for a wallet, picked from its category / name. */
+export function WalletGlyph({ text, className, strokeWidth }: { text: string; className?: string; strokeWidth?: number }) {
   const t = text.toLowerCase();
-  if (/vacation|travel|trip/.test(t)) return Plane;
-  if (/emergenc|health|medical/.test(t)) return HeartPulse;
-  if (/invest|wealth/.test(t)) return ShoppingBasket;
-  if (/rent|hous|home/.test(t)) return House;
-  if (/school|educat|fees/.test(t)) return GraduationCap;
-  if (/saving/.test(t)) return PiggyBank;
-  if (/business|work/.test(t)) return BriefcaseBusiness;
-  return WalletIcon;
+  const p = { className, strokeWidth };
+  if (/vacation|travel|trip/.test(t)) return <Plane {...p} />;
+  if (/emergenc|health|medical/.test(t)) return <HeartPulse {...p} />;
+  if (/invest|wealth/.test(t)) return <ShoppingBasket {...p} />;
+  if (/rent|hous|home/.test(t)) return <House {...p} />;
+  if (/school|educat|fees/.test(t)) return <GraduationCap {...p} />;
+  if (/saving/.test(t)) return <PiggyBank {...p} />;
+  if (/business|work/.test(t)) return <BriefcaseBusiness {...p} />;
+  return <WalletIcon {...p} />;
 }
 
 export function WalletList({ onCreate }: { onCreate: () => void }) {
@@ -60,7 +62,6 @@ export function WalletList({ onCreate }: { onCreate: () => void }) {
         <ul className="flex max-h-[250px] flex-col gap-0 overflow-y-auto rounded-[16px]">
           {list.map((w) => {
             const a = ACCENTS[w.accentColor] ?? ACCENTS.blue;
-            const Icon = iconFor(`${catName(w)} ${w.name}`);
             const bal = Number.isSafeInteger(w.balance) ? w.balance : Math.round(Number(w.balance) || 0);
             return (
               <li key={w.id} className="-mt-3 first:mt-0">
@@ -70,7 +71,7 @@ export function WalletList({ onCreate }: { onCreate: () => void }) {
                   style={{ background: a.tint }}
                 >
                   <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[8px] text-white" style={{ background: a.tile }}>
-                    <Icon className="size-6" />
+                    <WalletGlyph text={`${catName(w)} ${w.name}`} className="size-6" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-base font-medium text-[#171918]">{w.name}</span>

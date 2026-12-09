@@ -9,7 +9,7 @@ import { FormError, RetryCountdown } from "@/components/ui/feedback";
 import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { ApiError } from "@/lib/api/client";
 import * as api from "@/lib/api/endpoints";
-import type { AccentColor, AllocationMethod, Category, DestinationType, Income } from "@/lib/api/types";
+import type { AccentColor, AllocationMethod, Category, DestinationType, Income, SplitRule } from "@/lib/api/types";
 import { cn } from "@/lib/cn";
 import { formatNaira, koboToInput, parseNairaInput, parsePercentInput } from "@/lib/money";
 import { qk, useBanks, useCategories, useWallets } from "@/lib/queries";
@@ -276,7 +276,7 @@ export function RecipientStep({
 
   // "Call when the 10th digit is entered" — the API caches results for 30 minutes.
   const resolve = useQuery({
-    queryKey: ["beneficiaries", "resolve", bankCode, account],
+    queryKey: ["account-lookup", bankCode, account],
     queryFn: () => api.beneficiaries.resolve({ bankCode, accountNumber: account }),
     enabled: ready,
     retry: false,
@@ -430,19 +430,42 @@ export function RuleStep({
   beneficiaryId,
   salaryKobo,
   onDone,
-}: Common & { walletId: string | null; beneficiaryId: string | null; salaryKobo: number | null; onDone: () => void }) {
+  rule,
+  initialType,
+  title = "Create First Split Rule",
+  submitLabel = "Complete Setup & Launch Dashboard",
+}: Common & {
+  walletId: string | null;
+  beneficiaryId: string | null;
+  salaryKobo: number | null;
+  onDone: () => void;
+  /** Edit this rule (PATCH) instead of creating one. */
+  rule?: SplitRule | null;
+  initialType?: DestinationType;
+  title?: string;
+  submitLabel?: string;
+}) {
   const qc = useQueryClient();
   const wallets = useWallets();
   const beneficiaries = useQuery({
     queryKey: qk.beneficiaries({ limit: 100 }),
     queryFn: () => api.beneficiaries.list({ limit: 100 }),
   });
-  const [name, setName] = useState("");
-  const [priority, setPriority] = useState("10");
-  const [type, setType] = useState<DestinationType>("wallet");
-  const [picked, setPicked] = useState<{ wallet?: string; beneficiary?: string }>({});
-  const [method, setMethod] = useState<AllocationMethod>("fixed");
-  const [value, setValue] = useState("");
+  const [name, setName] = useState(rule?.name ?? "");
+  const [priority, setPriority] = useState(String(rule?.priority ?? 10));
+  const [type, setType] = useState<DestinationType>(rule?.destinationType ?? initialType ?? (beneficiaryId && !walletId ? "beneficiary" : "wallet"));
+  const [picked, setPicked] = useState<{ wallet?: string; beneficiary?: string }>({
+    wallet: rule?.walletId ?? undefined,
+    beneficiary: rule?.beneficiaryId ?? undefined,
+  });
+  const [method, setMethod] = useState<AllocationMethod>(rule?.method ?? "fixed");
+  const [value, setValue] = useState(() =>
+    !rule || !Number.isFinite(Number(rule.value))
+      ? ""
+      : rule.method === "percentage"
+        ? String(Number(rule.value))
+        : formatNairaTyping(koboToInput(Math.round(Number(rule.value)))),
+  );
   const [touched, setTouched] = useState(false);
 
   const walletList = wallets.data ?? [];
@@ -472,7 +495,7 @@ export function RuleStep({
           : undefined,
   };
 
-  const m = useSafeMutation((b: api.RuleInput, key) => api.splitRules.create(b, key), {
+  const m = useSafeMutation((b: api.RuleInput, key) => (rule ? api.splitRules.update(rule.id, b, key) : api.splitRules.create(b, key)), {
     onSuccess: () => {
       for (const key of [qk.setupProgress, ["split-rules"], ["dashboard"], qk.wallets, ["beneficiaries"], qk.me]) qc.invalidateQueries({ queryKey: key });
       onDone();
@@ -494,18 +517,18 @@ export function RuleStep({
       method,
       // Fixed amounts are kobo; percentages are percent of salary (12.5), not basis points.
       value: method === "fixed" ? kobo! : bpsToPercent(bps!),
-      status: "active",
+      status: rule?.status ?? "active",
     });
   };
 
   return (
     <StepFrame
       header={header}
-      title="Create First Split Rule"
+      title={title}
       onSubmit={submit}
       footer={
         <Button type="submit" size="lg" className="w-full text-[15px] sm:text-base" loading={m.isPending} disabled={m.locked}>
-          Complete Setup &amp; Launch Dashboard
+          {submitLabel}
         </Button>
       }
     >

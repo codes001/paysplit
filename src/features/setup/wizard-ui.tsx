@@ -85,7 +85,7 @@ export function StepFrame({
       <div className="min-h-0 flex-1 overflow-y-auto">
         {header}
         <div className="px-4 pt-5 pb-6 sm:px-6">
-          <h3 className="mb-5 text-lg leading-7 font-medium text-[#101828]">{title}</h3>
+          {title && <h3 className="mb-5 text-lg leading-7 font-medium text-[#101828]">{title}</h3>}
           {children}
         </div>
       </div>

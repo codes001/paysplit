@@ -1,7 +1,6 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import { IdempotencyStore, KEY_PATTERN, sha256Hex, type StoredResponse } from "@/server/idempotency";
-import { RateLimiter, rateLimitEnabled, ruleFor } from "@/server/rate-limit";
 import {
   SESSION_COOKIE,
   SETUP_COOKIE,
@@ -18,10 +17,12 @@ import {
  * Request pipeline:
  *   1. block admin routes and unknown methods; reject cross-origin writes (CSRF)
  *   2. cap request bodies at 5 MB
- *   3. rate limit per client and per action (5 tries / 3 h for sensitive actions; RATE_LIMIT_ENABLED=true)
- *   4. idempotency: duplicate writes with the same Idempotency-Key hit the API once
- *   5. forward with the bearer token from the httpOnly cookie
- *   6. move tokens from auth responses into cookies and strip them from the body
+ *   3. idempotency: duplicate writes with the same Idempotency-Key hit the API once
+ *   4. forward with the bearer token from the httpOnly cookie
+ *   5. move tokens from auth responses into cookies and strip them from the body
+ *
+ * Rate limiting is the backend's job: its 429 responses (and Retry-After) pass
+ * through unchanged, and the UI shows its message and countdown.
  */
 
 const UPSTREAM_TIMEOUT_MS = 20_000;
@@ -30,11 +31,7 @@ const METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 const FORWARD_REQ_HEADERS = ["content-type", "accept", "idempotency-key"];
 const FORWARD_RES_HEADERS = ["content-type", "content-disposition", "retry-after"];
 const TOKEN_ROUTES = ["auth/login", "auth/email/verify", "auth/password/set", "auth/password/change"];
-/** Actions also limited per email address, so rotating IPs can't brute-force one account. */
-const PER_EMAIL = new Set(["auth/login", "auth/signup", "auth/password/forgot", "auth/email/resend", "auth/password/verify-code"]);
-
 // Module-level: shared by all requests handled by this server instance.
-const limiter = new RateLimiter();
 const idempotency = new IdempotencyStore();
 
 type Ctx = { params: Promise<{ path: string[] }> };
@@ -53,26 +50,13 @@ function isSameOrigin(req: NextRequest): boolean {
   }
 }
 
-/** Stable, non-reversible client id: the session (hashed) when signed in, else the IP. */
+/** Stable, non-reversible client id for scoping idempotency keys: the hashed session, else the IP. */
 async function clientId(req: NextRequest, token: string | undefined): Promise<string> {
   if (token) return `s:${(await sha256Hex(token)).slice(0, 32)}`;
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown";
   return `ip:${ip}`;
 }
 
-function tooMany(retryAfterSec: number) {
-  return errorResponse(429, "RATE_LIMITED", `Too many attempts. Please try again in ${humanWait(retryAfterSec)}.`, {
-    "retry-after": String(retryAfterSec),
-  });
-}
-
-function humanWait(sec: number): string {
-  const h = Math.floor(sec / 3600);
-  const m = Math.ceil((sec % 3600) / 60);
-  if (h && m) return `${h}h ${m}m`;
-  if (h) return `${h} hour${h === 1 ? "" : "s"}`;
-  return `${m} minute${m === 1 ? "" : "s"}`;
-}
 
 async function handle(req: NextRequest, ctx: Ctx) {
   const { path } = await ctx.params;
@@ -96,25 +80,12 @@ async function handle(req: NextRequest, ctx: Ctx) {
   const bearer = route === "auth/password/set" ? jar.get(SETUP_COOKIE)?.value : jar.get(SESSION_COOKIE)?.value;
   const client = await clientId(req, jar.get(SESSION_COOKIE)?.value);
 
-  // --- Rate limiting ---------------------------------------------------------
-  const rule = ruleFor(method, route);
-  const scopes: string[] = [client];
   let jsonBody: Record<string, unknown> | null = null;
   if (rawBody && req.headers.get("content-type")?.includes("application/json")) {
     try {
       jsonBody = JSON.parse(new TextDecoder().decode(rawBody));
     } catch {
       /* upstream will reject invalid JSON */
-    }
-  }
-  if (PER_EMAIL.has(route) && typeof jsonBody?.email === "string") {
-    scopes.push(`email:${(await sha256Hex(jsonBody.email.trim().toLowerCase())).slice(0, 32)}`);
-  }
-  const limiting = rateLimitEnabled();
-  if (limiting) {
-    for (const scope of scopes) {
-      const r = limiter.hit(scope, rule);
-      if (!r.allowed) return tooMany(r.retryAfterSec);
     }
   }
 
@@ -136,9 +107,6 @@ async function handle(req: NextRequest, ctx: Ctx) {
     res = await forward();
   }
 
-  if (limiting && rule.resetOnSuccess && res.status >= 200 && res.status < 300) {
-    for (const scope of scopes) limiter.reset(scope, rule);
-  }
   return res;
 }
 

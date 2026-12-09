@@ -7,7 +7,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, PasswordInput } from "@/components/ui/field";
-import { FormError, RateLimitNotice } from "@/components/ui/feedback";
+import { FormError, RetryCountdown } from "@/components/ui/feedback";
 import { OtpInput } from "@/components/ui/otp-input";
 import { ApiError } from "@/lib/api/client";
 import { auth } from "@/lib/api/endpoints";
@@ -48,7 +48,7 @@ export function LoginForm({
 
   return (
     <form noValidate onSubmit={form.handleSubmit((v) => m.mutate(v))} className="flex flex-col gap-5">
-      <RateLimitNotice secondsLeft={m.secondsLeft} />
+      <RetryCountdown secondsLeft={m.secondsLeft} />
       <FormError error={m.error instanceof ApiError && m.error.code !== "ACCOUNT_SETUP_INCOMPLETE" ? m.error : null} />
       <Field label="Email" error={errors.email?.message}>
         <Input fieldSize="lg" type="email" autoComplete="email" placeholder="Enter your email" {...form.register("email")} />
@@ -97,14 +97,14 @@ export function SignupForm({ onSuccess, onLogin }: { onSuccess: (email: string) 
     <form noValidate onSubmit={form.handleSubmit((v) => m.mutate(v))} className="flex flex-col gap-4">
       {exists ? (
         <div role="alert" className="rounded-[12px] bg-brand-50 px-3.5 py-3 text-sm text-brand-850">
-          An account with this email already exists.{" "}
+          {(m.error as ApiError).message}{" "}
           <button type="button" onClick={onLogin} className="font-semibold underline">
             Log in instead
           </button>
         </div>
       ) : (
         <>
-          <RateLimitNotice secondsLeft={m.secondsLeft} />
+          <RetryCountdown secondsLeft={m.secondsLeft} />
           <FormError error={m.error} />
         </>
       )}
@@ -186,7 +186,7 @@ export function CodeForm({
       }}
       className="flex flex-col gap-4"
     >
-      <RateLimitNotice secondsLeft={Math.max(m.secondsLeft, r.secondsLeft)} />
+      <RetryCountdown secondsLeft={Math.max(m.secondsLeft, r.secondsLeft)} />
       <FormError error={m.error ?? r.error} />
       <OtpInput value={code} onChange={setCode} invalid={(touched && incomplete) || !!m.error} describedBy={hintId} />
       <p id={hintId} className="text-center text-sm text-muted" aria-live="polite">
@@ -237,7 +237,7 @@ export function PasswordForm({
 
   return (
     <form noValidate onSubmit={form.handleSubmit((v) => m.mutate(v))} className="flex flex-col gap-4">
-      <RateLimitNotice secondsLeft={m.secondsLeft} />
+      <RetryCountdown secondsLeft={m.secondsLeft} />
       <FormError error={m.error} />
       <Field label="Password" error={errors.password?.message} hint={<span id={rulesId}>Must meet all the requirements below.</span>}>
         <PasswordInput fieldSize="lg" autoComplete="new-password" {...form.register("password")} />
@@ -273,7 +273,7 @@ export function ForgotForm({ onSuccess, onBack }: { onSuccess: (email: string) =
   const m = useSafeMutation((v: { email: string }, key) => auth.forgot(v.email, key), { onSuccess: (_, v) => onSuccess(v.email) });
   return (
     <form noValidate onSubmit={form.handleSubmit((v) => m.mutate(v))} className="flex flex-col gap-4">
-      <RateLimitNotice secondsLeft={m.secondsLeft} />
+      <RetryCountdown secondsLeft={m.secondsLeft} />
       <FormError error={m.error} />
       <Field label="Email" error={form.formState.errors.email?.message}>
         <Input fieldSize="lg" type="email" autoComplete="email" placeholder="Enter your email" {...form.register("email")} />

@@ -75,27 +75,26 @@ export function ErrorState({
   );
 }
 
-/** Shown while an action is rate-limited; counts down to when it unlocks. */
-export function RateLimitNotice({ secondsLeft }: { secondsLeft: number }) {
+/**
+ * Countdown for the backend's rate limit: shown only when its 429 response
+ * carried a Retry-After header. The backend's own message is shown by FormError.
+ */
+export function RetryCountdown({ secondsLeft }: { secondsLeft: number }) {
   if (secondsLeft <= 0) return null;
   const h = Math.floor(secondsLeft / 3600);
   const m = Math.floor((secondsLeft % 3600) / 60);
   const s = String(secondsLeft % 60).padStart(2, "0");
   const time = h ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
   return (
-    <div role="status" className="flex items-start gap-2 rounded-[12px] bg-warning-bg px-3.5 py-3 text-sm text-warning">
-      <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-      <span>
-        Too many attempts. For your security, try again in{" "}
-        <span className="font-semibold tabular-nums">{time}</span>.
-      </span>
-    </div>
+    <p role="status" className="text-sm text-warning">
+      You can try again in <span className="font-semibold tabular-nums">{time}</span>.
+    </p>
   );
 }
 
-/** Inline banner for form-level errors. Rate-limit errors are shown by RateLimitNotice instead. */
+/** Inline banner for form-level errors, showing the backend's own message. */
 export function FormError({ error }: { error: unknown }) {
-  if (!error || (error instanceof ApiError && error.isRateLimited)) return null;
+  if (!error) return null;
   const message = error instanceof ApiError ? error.message : "Something went wrong. Please try again.";
   return (
     <div role="alert" className="flex items-start gap-2 rounded-[12px] bg-danger-bg px-3.5 py-3 text-sm text-danger">

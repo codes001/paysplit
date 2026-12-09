@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { RadioCard, SegmentedControl } from "@/components/ui/choice";
-import { FormError, RateLimitNotice } from "@/components/ui/feedback";
+import { FormError, RetryCountdown } from "@/components/ui/feedback";
 import { FileDrop } from "@/components/ui/file-drop";
 import { ApiError } from "@/lib/api/client";
 import { kyc } from "@/lib/api/endpoints";
@@ -104,17 +104,9 @@ function SandboxHint({ method, onUse }: { method: IdentityMethod; onUse: (id: st
 const SECURITY_NOTE =
   "Your identifier is strictly encrypted and transmitted via secure TLS to the approved verification provider. It is never logged in plaintext.";
 
-function identityErrorMessage(err: unknown, label: string): string | undefined {
-  if (!(err instanceof ApiError)) return undefined;
-  const code = err.code.toUpperCase();
-  if (err.status === 503) return "The verification provider is unavailable right now. Please try again in a few minutes.";
-  if (err.status === 429 && code !== "RATE_LIMITED") {
-    return "You've reached the verification attempt limit. Please try again in about 3 hours.";
-  }
-  if (code.includes("MISMATCH")) return `The name on this ${label} doesn't match the name on your PaySplit account.`;
-  if (code.includes("NOT_FOUND")) return `We couldn't find a record for that ${label}. Check the number and try again.`;
-  if (code.includes("INVALID") && code.includes("DOC")) return "We couldn't read that document. Upload a clear, uncropped photo of the whole page.";
-  return undefined;
+/** 4xx from the backend that belong next to the field (e.g. not found, name mismatch, invalid document). */
+function fieldError(err: unknown): string | undefined {
+  return err instanceof ApiError && (err.status === 400 || err.status === 422) ? err.message : undefined;
 }
 
 function NigeriaForm({ onDone }: { onDone: (summary: string) => void }) {
@@ -128,7 +120,7 @@ function NigeriaForm({ onDone }: { onDone: (summary: string) => void }) {
   const m = useSafeMutation((v: { method: IdentityMethod; idNumber: string }, key) => kyc.nigeria(v, key), {
     onSuccess: () => onDone(method === "bvn" ? "BVN" : "NIN"),
   });
-  const friendly = identityErrorMessage(m.error, label);
+  const friendly = fieldError(m.error);
   const notFound = m.error instanceof ApiError && m.error.code.toUpperCase().includes("NOT_FOUND");
 
   return (
@@ -195,7 +187,7 @@ function NigeriaForm({ onDone }: { onDone: (summary: string) => void }) {
             }}
           />
         )}
-        <RateLimitNotice secondsLeft={m.secondsLeft} />
+        <RetryCountdown secondsLeft={m.secondsLeft} />
         {!friendly && <FormError error={m.error} />}
       </div>
 
@@ -215,7 +207,7 @@ function InternationalForm({ onDone }: { onDone: (summary: string) => void }) {
   const m = useSafeMutation((form: FormData, key) => kyc.international(form, key), {
     onSuccess: () => onDone(documentType === "passport" ? "passport" : "driver's licence"),
   });
-  const friendly = identityErrorMessage(m.error, "document");
+  const friendly = fieldError(m.error);
 
   return (
     <form
@@ -262,7 +254,7 @@ function InternationalForm({ onDone }: { onDone: (summary: string) => void }) {
             <FileDrop label="Back of driver's licence (optional)" file={back} onFile={setBack} disabled={m.isPending} />
           </>
         )}
-        <RateLimitNotice secondsLeft={m.secondsLeft} />
+        <RetryCountdown secondsLeft={m.secondsLeft} />
         {!friendly && <FormError error={m.error} />}
       </div>
 

@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Select } from "@/components/ui/field";
-import { FormError, RateLimitNotice } from "@/components/ui/feedback";
+import { FormError, RetryCountdown } from "@/components/ui/feedback";
 import { ApiError } from "@/lib/api/client";
 import { kyc } from "@/lib/api/endpoints";
 import type { CountryCode, KycCountry } from "@/lib/api/types";
@@ -62,7 +62,7 @@ export function ProfileStep({
       />
 
       <div className="flex flex-col gap-6">
-        <RateLimitNotice secondsLeft={m.secondsLeft} />
+        <RetryCountdown secondsLeft={m.secondsLeft} />
         {!apiPhoneError && <FormError error={m.error} />}
 
         <Field label="Country">

@@ -3,7 +3,7 @@
 import { Camera, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { FormError, RateLimitNotice } from "@/components/ui/feedback";
+import { FormError, RetryCountdown } from "@/components/ui/feedback";
 import { FileDrop } from "@/components/ui/file-drop";
 import { ApiError } from "@/lib/api/client";
 import { kyc } from "@/lib/api/endpoints";
@@ -93,7 +93,8 @@ export function LivenessStep({
     },
   });
 
-  const friendly = livenessMessage(m.error);
+  // The backend's own message for a failed check (no face / not live / mismatch).
+  const friendly = m.error instanceof ApiError && m.error.status === 422 ? m.error.message : undefined;
 
   const takeShot = async () => {
     const v = video.current;
@@ -236,7 +237,7 @@ export function LivenessStep({
       )}
 
       <div className="mt-4 flex flex-col gap-3">
-        <RateLimitNotice secondsLeft={m.secondsLeft} />
+        <RetryCountdown secondsLeft={m.secondsLeft} />
         {friendly ? (
           <p
             role="alert"
@@ -287,17 +288,6 @@ export function LivenessStep({
   );
 }
 
-function livenessMessage(err: unknown): string | undefined {
-  if (!(err instanceof ApiError) || err.status !== 422) return undefined;
-  const code = err.code.toUpperCase();
-  if (code.includes("NO_FACE"))
-    return "We couldn't see a face. Centre your face in the oval, in good light, and try again.";
-  if (code.includes("LIVE"))
-    return "We couldn't confirm a live photo. Remove glasses or hats, face the camera directly and try again.";
-  if (code.includes("MATCH"))
-    return "This selfie doesn't match your ID record. Make sure you're the person on the ID and try again.";
-  return err.message;
-}
 
 /** Encode as JPEG, lowering quality until it fits the API's 2 MB limit. */
 async function toJpegUnder(

@@ -11,8 +11,8 @@ import { ApiError } from "./api/client";
  *   (the BFF replays the first result instead of calling the API again); changing
  *   the input, or succeeding, starts a new intent.
  * - Concurrency: a second call while one is in flight is ignored.
- * - Rate limits: when the server answers 429, exposes a live countdown so the
- *   form can disable its submit button and say when to try again.
+ * - Rate limits come from the backend: when it answers 429 with Retry-After,
+ *   this exposes a live countdown so the form can disable its submit button.
  */
 export function useSafeMutation<TData, TVars>(
   fn: (vars: TVars, idempotencyKey: string) => Promise<TData>,
@@ -36,9 +36,8 @@ export function useSafeMutation<TData, TVars>(
       return options.onSuccess?.(...args);
     },
     onError: (err, ...rest) => {
-      if (err instanceof ApiError && err.isRateLimited) {
-        // Use the server's Retry-After; without one, assume the standard 3-hour lockout.
-        setLockedUntil(Date.now() + (err.retryAfterSeconds ?? 3 * 60 * 60) * 1000);
+      if (err instanceof ApiError && err.isRateLimited && err.retryAfterSeconds) {
+        setLockedUntil(Date.now() + err.retryAfterSeconds * 1000);
       }
       return options.onError?.(err, ...rest);
     },
@@ -47,7 +46,7 @@ export function useSafeMutation<TData, TVars>(
   const locked = secondsLeft > 0;
   return {
     ...m,
-    /** Ignores calls while in flight or rate-limited. */
+    /** Ignores calls while in flight or while the backend's Retry-After hasn't passed. */
     mutate: (vars: TVars) => {
       if (m.isPending || locked) return;
       m.mutate(vars);
@@ -72,8 +71,13 @@ function useCountdown(until: number | null): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!until) return;
+    // Sync immediately so the first value isn't computed from a stale clock.
+    const first = setTimeout(() => setNow(Date.now()), 0);
     const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    return () => {
+      clearTimeout(first);
+      clearInterval(t);
+    };
   }, [until]);
   return until ? Math.max(0, Math.ceil((until - now) / 1000)) : 0;
 }

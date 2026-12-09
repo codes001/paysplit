@@ -4,8 +4,10 @@
  * The browser sends an `Idempotency-Key` (a UUID per user intent, reused if the
  * same action is retried). For a given client + key:
  *  - while the first request is in flight, duplicates wait for it and get the same response;
- *  - once it finishes, duplicates within 10 minutes get the stored response replayed;
- *  - the upstream API is called at most once.
+ *  - once it succeeds, duplicates within 10 minutes get that response replayed,
+ *    so the action can't be performed twice;
+ *  - failures are not stored: retrying asks the backend again, so its own errors
+ *    and rate limits (429 + Retry-After) always come from the backend.
  *
  * So a double-click, a flaky network retry or two open tabs can't submit the
  * same KYC document or move the same money twice. The key is also forwarded
@@ -47,8 +49,8 @@ export class IdempotencyStore {
     this.evict(t);
     try {
       const response = await result;
-      // Only successful and client-error outcomes are final; let the user retry 5xx/network failures.
-      if (response.status >= 500) this.entries.delete(id);
+      // Only successes are final; any failure can be retried against the backend.
+      if (response.status < 200 || response.status >= 300) this.entries.delete(id);
       return { replayed: false, response };
     } catch (err) {
       this.entries.delete(id);

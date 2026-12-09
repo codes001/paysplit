@@ -29,7 +29,6 @@ npm run dev               # http://localhost:3000
 | Variable | Where it's used | Example |
 |---|---|---|
 | `PAYSPLIT_API_URL` | Server only — the BFF proxy forwards to `${PAYSPLIT_API_URL}/api/v1/*` | The hosted sandbox base URL from the assessment brief |
-| `RATE_LIMIT_ENABLED` | Server only — turns on the 5-attempt / 3-hour limit on sensitive actions | `false` (default) while testing; `true` in production |
 | `NEXT_PUBLIC_SANDBOX` | Browser — shows the KYC provider's sandbox test numbers when a BVN/NIN isn't found | `true` (default) on the sandbox; `false` in production |
 
 `.env` is git-ignored and a pre-commit hook (`.githooks/pre-commit`, enabled by `npm install`) refuses to commit any real env file. The variable has no `NEXT_PUBLIC_` prefix, so it never reaches the browser bundle.
@@ -62,10 +61,11 @@ Browser ──► Next.js (Vercel) ──────────────►
 - **Backend-for-frontend proxy** (`src/app/api/ps/[...path]/route.ts`). The browser never talks to the API directly and never sees a token. Every request goes through one pipeline:
   1. block `admin/*` routes and unknown methods; reject cross-origin writes (CSRF);
   2. cap request bodies at 5 MB;
-  3. **rate limit** per client and per action (see [Security](#security));
-  4. **idempotency**: duplicate writes with the same `Idempotency-Key` reach the API once;
-  5. attach the bearer token from an **httpOnly, SameSite=Lax** cookie and forward, with a 20 s timeout;
-  6. move tokens from login / email-verification / password responses into cookies and strip them from the body.
+  3. **idempotency**: duplicate writes with the same `Idempotency-Key` reach the API once;
+  4. attach the bearer token from an **httpOnly, SameSite=Lax** cookie and forward, with a 20 s timeout;
+  5. move tokens from login / email-verification / password responses into cookies and strip them from the body.
+
+  The backend's responses — status, error code, message and `Retry-After` — pass through unchanged, and the UI shows the backend's own error messages.
 - **Route guard** (`src/proxy.ts`, Next 16's replacement for middleware) redirects signed-out visitors to the login modal and keeps the page they wanted in `?next=`, validated against open redirects.
 - **Server state** lives in TanStack Query with central query keys (`src/lib/queries.ts`). Queries retry only network and 5xx failures; **mutations never auto-retry**, because sending money twice is worse than failing once. A 401 on any authenticated call ends the session everywhere.
 - **Forms** use React Hook Form with Zod schemas.
@@ -88,7 +88,7 @@ src/
     api/                     Typed client, endpoints, response types
     money.ts allocation.ts   Kobo maths and split preview (unit-tested)
     dates.ts validation.ts   Lagos-time dates, shared Zod rules
-  server/                    Server-only: session cookies, rate limiter, idempotency store
+  server/                    Server-only: session cookies, idempotency store
   proxy.ts                   Route guard
 ```
 
@@ -110,7 +110,7 @@ src/
 - The region (Nigeria vs International) defaults from the country in step 1.
 - **Liveness** shows the camera inside the oval over a blurred copy of the feed, captures a centred square frame, and re-encodes it as JPEG until it is under 2 MB. If there is no camera or access is denied, the user can upload a photo instead. The camera is released when the step closes.
 - **Uploads** are checked in the browser before sending: size, type, and the file's magic bytes (a renamed PDF is rejected).
-- Provider errors are turned into specific messages (name mismatch, ID not found, no face, not live, face mismatch, provider unavailable, attempt limit).
+- Errors show the **backend's own message** (e.g. not found, name mismatch, no face, attempt limit), next to the field they concern.
 - **Sandbox testing:** the API verifies through Dojah's **sandbox**, which only recognises Dojah's test numbers — **BVN `22222222222`** and **NIN `70123456789`**. Real BVNs/NINs return "not found" there. When that happens the form offers the test number (one click fills it in). Hide this with `NEXT_PUBLIC_SANDBOX=false`.
 
 ## Money handling
@@ -131,17 +131,13 @@ src/
 - **Idle timeout:** after 14 minutes without activity a warning appears; at 15 minutes the user is signed out. Activity in any tab counts.
 - A 401 on any authenticated call clears the cookie and returns the user to the login modal.
 
-**Rate limiting (5 attempts per action)** — switched on with `RATE_LIMIT_ENABLED=true`
-- Sensitive actions allow **5 attempts per 3 hours**: login, sign-up, email code, resend, set/reset/change password, KYC profile, identity, liveness, salary-account identity, Run Now and moving money. The 6th attempt gets `429` with `Retry-After`.
-- Counted per client (hashed session, or IP when signed out). Login, sign-up and the reset flow are **also counted per email address**, so rotating IPs can't brute-force one account.
-- Successful logins and code checks reset their counter. Both KYC identity routes share one counter.
-- Other writes are limited to 60/min and reads to 300/min, so a runaway loop can't flood the API.
-- The UI shows a **live countdown** and disables the submit button until the lock lifts. The API's own limits (e.g. its BVN/NIN attempt cap) produce the same countdown, using its `Retry-After` when sent.
-- Limits are held in memory per server instance: exact on one instance, best-effort across many. A shared store (e.g. Upstash Redis) is the production upgrade. The API also enforces its own limits, such as a daily BVN/NIN cap.
+**Rate limiting comes from the backend**
+- The frontend doesn't add its own limits. When the API answers `429`, its message is shown as-is, and if it sends `Retry-After` the form shows a live countdown and disables the submit button until then.
+- The backend's limits include, for example, its BVN/NIN attempt cap.
 
 **Idempotency**
 - Every write sends an `Idempotency-Key` (a UUID per user intent). Retrying the same input reuses the key; changing it or succeeding starts a new one.
-- The BFF runs each key **once**. Concurrent duplicates wait for the first request and get its response; later duplicates within 10 minutes are replayed (`idempotent-replayed: true`). Reusing a key for a different request is rejected. 5xx results aren't stored, so a real failure can be retried.
+- The BFF runs each key **once at a time**: concurrent duplicates wait for the first request and get its response. A **successful** result is replayed for duplicates within 10 minutes (`idempotent-replayed: true`), so an action can't be performed twice. Failures are never stored, so a retry always goes back to the backend and gets its real answer, including its rate limits. Reusing a key for a different request is rejected.
 - On the client, a second submit while one is in flight is ignored, and mutations never auto-retry.
 
 **Browser hardening**
@@ -175,17 +171,17 @@ Targeting **WCAG 2.2 AA**:
 ## Testing
 
 ```bash
-npm test        # 55 unit tests
+npm test        # 50 unit tests
 ```
 
 - **Money:** naira parsing and formatting, basis points, the PRD salary example, skip-not-partial, priority ties, over-allocation, payday rollover (short months, leap years, Lagos midnight).
-- **Security:** the 5-attempt limit and its countdown, per-client and per-action separation, reset on success, the shared KYC counter; idempotency for concurrent duplicates, key reuse, 5xx retry and expiry.
+- **Idempotency:** concurrent duplicates merged into one call, successes replayed, failures (422/429/503) never stored, key reuse rejected, expiry, per-client separation.
 - **KYC state:** resuming from `currentStep`, attempts left, E.164 phone numbers and per-country lengths.
 
 End-to-end checks were run in headless Chrome against a mock of the API, using a fake camera:
 - sign-up through the welcome modal; KYC profile → BVN → liveness → approved;
 - a name-mismatch error; three concurrent identical submissions producing **one** upstream call;
-- the 6th attempt blocked with a countdown; resuming after reload; international upload, with a renamed PDF rejected;
+- the backend's `429` (with `Retry-After`) shown with its own message and a matching countdown, with every attempt reaching the backend; resuming after reload; international upload, with a renamed PDF rejected;
 - every page checked for horizontal overflow at 320, 375, 768, 1024, 1280 and 1440 px.
 
 ---

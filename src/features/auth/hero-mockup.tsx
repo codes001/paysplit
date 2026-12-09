@@ -3,10 +3,9 @@ import path from "node:path";
 import Image from "next/image";
 
 /**
- * Figma "MacBook #13" → "Mockup" group (6239:53825): MacBook + dashboard screen
- * + platform, 1597×873, placed at x=80, y=169 inside the 801px hero.
- *
- * Export that group from Figma as PNG @2x to public/landing/mockup.png.
+ * Figma "MacBook #13" (6239:53822) as exported from the 801px hero frame:
+ * 1360×801 with transparency, placed at x=80, y=0 (the frame clips at the hero's
+ * right and bottom edges, so the export already carries the laptop's offset).
  * Until the file exists, a CSS stand-in keeps the layout from collapsing.
  */
 const MOCKUP = "/landing/mockup.png";
@@ -15,8 +14,8 @@ const hasMockup = existsSync(path.join(process.cwd(), "public", MOCKUP));
 export function HeroMockup() {
   if (hasMockup) {
     return (
-      <div aria-hidden className="pointer-events-none absolute left-[80px] top-[169px] hidden w-[1597px] lg:block">
-        <Image src={MOCKUP} alt="" width={1597} height={873} priority sizes="1597px" className="h-auto w-full" />
+      <div aria-hidden className="pointer-events-none absolute left-[80px] top-0 hidden h-[801px] w-[1360px] lg:block">
+        <Image src={MOCKUP} alt="" width={1360} height={801} priority sizes="1360px" className="size-full" />
       </div>
     );
   }
